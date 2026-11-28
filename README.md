@@ -2,8 +2,7 @@
 
 A local web UI for exploring [Langfuse](https://langfuse.com) traces. Single binary, runs on localhost, opens in your browser.
 
-![MIT/Apache-2.0](https://img.shields.io/crates/l/pistui)
-![crates.io](https://img.shields.io/crates/v/pistui)
+![MIT/Apache-2.0](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue)
 
 ## What it does
 
@@ -12,7 +11,7 @@ pistui connects to your Langfuse instance (cloud or self-hosted), pulls down tra
 ## Install
 
 ```
-cargo install pistui
+cargo install --git https://github.com/r14dd/pistui
 ```
 
 ## Usage
