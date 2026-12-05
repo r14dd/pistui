@@ -260,9 +260,7 @@ Measured on the M0 fixtures, fixed before M2 ends:
   stay a visible member.
 - Copyright lines become "the pistui authors" and the `authors` field in
   `Cargo.toml` is dropped. Existing history is kept.
-- **Before the public launch:** check whether my employment contract or the
-  bank's policy requires declaring an open-source side project, and what
-  approval is needed to run a self-built tool against the internal Langfuse.
+- The employment and policy check is done (2026-12-06): publishing is fine.
 - Launch: the README recording, a post in Langfuse's GitHub Discussions, the
   ratatui showcase.
 
@@ -295,7 +293,6 @@ Measured on the M0 fixtures, fixed before M2 ends:
 2. Whether `/v2/observations` needs a time range when a trace id is given. If
    so, `get` needs a default window. Settled in M1 against the Cloud project.
 3. The exact size fraction for the bar. Settled after M0.
-4. The employment and policy check. Before launch.
-5. Risks that stay risks: Langfuse may add a trace view to its own CLI; the
+4. Risks that stay risks: Langfuse may add a trace view to its own CLI; the
    audience of Langfuse users who work in a terminal is small (the official
    CLI has 71 stars), which is why the receiver is next after release.
