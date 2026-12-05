@@ -1,283 +1,301 @@
-# pistui PRD: Langfuse traces in the terminal, for agents first
+# pistui PRD: see what your agent did, in the terminal
 
-Status: draft 2, 2026-12-05. No code written yet. Section 11 lists what the
-self-review changed.
+Status: draft 3, 2026-12-06, after the design interview. No code written yet.
+Section 12 lists every decision taken and who took it.
 
 ## 1. Problem
 
-To let a coding agent look at a Langfuse trace today, I either download the
-trace's JSON from the Langfuse page and paste it in, or I wire up the Langfuse
-MCP server. The JSON is large and mostly repeated prompts. The MCP costs a
-server and a tool schema in every session. Agents are fastest with one shell
-command whose output they can read, cut and pipe.
+Two problems, one cause.
+
+1. **The Langfuse trace page is hard to read.** To learn what an agent did, I
+   click through a deep tree of nested spans, most of them framework wrappers,
+   and open large JSON panels one at a time. "What happened, in order, and
+   where did it go wrong" takes many clicks.
+2. **Getting a trace to a coding agent is clumsy.** I download the trace's
+   JSON and paste it in, or wire up the Langfuse MCP server. The JSON is large
+   and mostly repeated prompts; the MCP costs a server and a tool schema in
+   every session.
+
+The cause: a trace is stored and shown as raw nesting, and nobody turns it
+into the short ordered account a person or an agent actually wants.
 
 ## 2. Users
 
-1. **A coding agent** (Claude Code, Codex, any shell-capable agent) asked "why
+1. **Me, and people like me:** someone running agents who wants to read a run
+   without the browser.
+2. **A coding agent** (Claude Code, Codex, anything with a shell) asked "why
    did this trace fail / cost so much / call that tool".
-2. **Me at the terminal**, wanting to find and read a trace without the browser.
 
-The agent is the first user. Every output decision is judged by what it costs
-in the agent's context.
+Both matter equally. The same view serves both: what is short enough for an
+agent's context is also what a person can read at a glance.
 
 ## 3. What exists already (checked 2026-12-05)
 
 | Thing | What it is | What it does not do |
 |---|---|---|
-| `@langfuse/cli` (official, TypeScript, 71 stars, pushed 2026-12-04) | `langfuse api <resource> <action>`, generated from the API schema, "built for AI agents". Exit codes, `--json`, field groups, cursor paging. | Returns API rows. The agent groups rows by `traceId`, rebuilds the tree and picks field groups itself. Needs Node. |
-| `langfuse/skills` (official, 352 stars) | A skill that teaches agents to use that CLI. | Documents the API wrapper. No "show me this trace" command. |
+| `@langfuse/cli` (official, TypeScript, 71 stars) | `langfuse api <resource> <action>`, generated from the API schema, "built for AI agents". | Returns API rows. The agent rebuilds the trace itself. Needs Node. |
+| `langfuse/skills` (official, 352 stars) | A skill that teaches agents to use that CLI. | No "show me this trace" command. |
 | Langfuse MCP server | Tool access from an agent. | What I already find heavy. |
-| `fasouto/lftrace` (Python, MIT, 1 star, first commit 2026-10-22) | **The same idea, as a prototype.** Draws a trace as a box diagram, sequence diagram, timeline or Mermaid text. Already on the new API. About 1,000 lines. | By its own README: no inputs, outputs or scores, so it shows that a tool ran but not what it was called with or what came back. No trace list. Shows six children per step. Diagrams get wide on deep traces. |
-| `agx-tui`, `agtrace`, `otelite` (Rust) | Terminal viewers for agent session logs or OpenTelemetry data. | Not Langfuse. |
-| Langfuse terminal UI | None found. GitHub searches for "langfuse tui / terminal / ratatui" and the first 20 of 105 "langfuse" crates on crates.io are all SDKs and tracing plugins. | |
+| `fasouto/lftrace` (Python, MIT, 1 star, since 2026-10-22) | The nearest thing: draws a trace as a box diagram, sequence diagram, timeline or Mermaid text. About 1,000 lines, a prototype. | By its own README: no inputs, outputs or scores. No trace list. Shows the raw nesting. New Langfuse API only. |
+| `agx-tui`, `agtrace`, `otelite` (Rust) | Terminal viewers for agent session logs or OpenTelemetry data. | Not Langfuse. Not compared in detail. |
+| Langfuse terminal UI | None found on GitHub or in the first 20 of 105 "langfuse" crates. | |
 
-So the gap is not "no CLI" and not "nobody thought of it". The gap is **the
-trace with its contents, in one command, sized for a context window**: the
-tree, the tool arguments and results on demand, the error, a trace list, and
-later a real terminal UI.
+The gap: **the flat, ordered account of a run, with contents on demand, as a
+command and as a terminal UI, working on old and new self-hosted Langfuse.**
 
-## 4. The fact that changes the plan
+## 4. The core idea: the run view
 
-Langfuse Cloud removed the old read endpoints on **2026-11-16**, including
-`GET /traces`, `GET /traces/{id}`, `GET /observations` and `GET /scores`.
-pistui calls all four (`src/langfuse.rs:65-116`). So pistui 0.3.0 is expected
-to be broken against Langfuse Cloud right now. Not yet verified by running it.
-
-The replacements are a different model:
-
-- `GET /api/public/v2/observations`. There is no trace object; a trace is its
-  observation rows grouped by `traceId`. No single-observation getter. Paging
-  is by cursor, newest first. Queries should be bounded by a time range.
-- `input` / `output` come back as raw strings, not parsed JSON.
-- Fields are opt-in by group (`core,basic,io,usage,trace_context`); a field
-  from a group not requested is absent, not null.
-- Scores move to `GET /api/public/v3/scores`, also with field groups, and
-  always return a list.
-- Self-hosted: Langfuse's docs tie the new SDKs to server v4.59.0 or later.
-  Whether that is also the exact floor for the v2 endpoint needs confirming
-  against my server. Older self-hosted servers serve only the old endpoints.
-
-This helps the product: field groups let `get` fetch the tree without the
-payloads, and fetch one span's payload only when asked.
-
-## 5. Product
-
-One binary, `pistui`, four commands.
-
-### `pistui get <trace-id>`: the reason this exists
-
-Default output is a tree an agent can read in one pass. Mock-up, not final:
+Every trace is shown first as a flat list in time order:
 
 ```
 trace 7f3a91c2  support-agent  2026-12-05 14:02:11Z  4.8s  12,340 in / 890 out  $0.0412  1 error
-session s-91  user u-17  tags prod,v2
+session s-91 (turn 3 of 5)  user u-17  tags prod,v2
 
-#1 SPAN  agent.run                                   4.8s
-#2 ├ GEN   plan            gpt-4.1                   1.2s  3,100/210  ttft 340ms
-#3 │ └ TOOL  search_orders  {"customer_id":"c-17"}   0.3s  -> 3 rows (1.4 kB, cut)
-#4 ├ GEN   answer          gpt-4.1                   2.9s  9,240/680
-#5 └ TOOL  refund          {"order":"o-5"}           0.1s  ERROR 403 Forbidden
+ 1  MODEL  gpt-4.1      plan             1.2s  3,100/210
+ 2  TOOL   search_orders {"customer_id":"c-17"}      0.3s  -> 3 rows (1.4 kB, cut)
+ 3  MODEL  gpt-4.1      answer           2.9s  9,240/680
+ 4  TOOL   refund        {"order":"o-5"}             0.1s  ERROR 403 Forbidden
 
-next: pistui get 7f3a91c2 --span 5
+7 wrapper steps hidden (--tree shows them)
+next: pistui get 7f3a91c2 --step 4
 ```
 
-Requirements:
+(Mock-up. The real format is fixed against real traces in milestone 2.)
 
-- **G1** One line per observation: short number, kind, name, model, duration,
-  tokens in/out, status. Errors are marked and counted in the header.
-- **G2** Tool calls are shown whether they are their own observation or sit
-  inside a generation's output as `tool_calls`. Arguments are shown, cut to a
-  budget. This is the main thing lftrace does not do.
-- **G3** Payloads are cut by default, and every cut says how much was dropped.
-  `--span N` prints one observation in full. `--full` prints everything.
-- **G4** `--errors` prints only failing observations and their ancestors.
-- **G5** `--json` prints the same normalized tree as compact JSON (not the raw
-  API rows).
-- **G6** The last line names the next useful command, so an agent needs no
+The rule that produces it is generic, with no framework-specific code:
+
+- **R1** Show every model call, every tool call, and every step with an error
+  or warning.
+- **R2** Hide a step that is only a container for other steps. Say how many
+  were hidden.
+- **R3** A tool call is shown once, whether it appears as its own step, inside
+  a model's output, or both.
+- **R4** Unknown step kinds are shown under their own name and never fail the
+  parse.
+- **R5** The full tree is always one flag or one key away.
+
+The rule is tested on a LangGraph trace (what the bank produces, and the
+noisiest shape) and at least one non-LangGraph trace. A framework-specific fix
+is added only where the generic rule visibly fails on a real trace.
+
+## 5. Product
+
+One binary, `pistui`.
+
+### `pistui get <trace-id>`
+
+- **G1** Default output is the run view above.
+- **G2** Payloads are cut by default, and every cut says how much was dropped.
+  `--step N` prints one step in full. `--full` prints everything.
+- **G3** `--tree` prints the full nesting. `--errors` prints only failing
+  steps and what led to them.
+- **G4** `--json` prints the same normalized run as compact JSON, not the raw
+  API rows.
+- **G5** The last line names the next useful command, so an agent needs no
   manual.
-- **G7** Unknown observation kinds render as their name; they never fail the
-  parse. pistui's `SpanKind` knows three kinds today, and Langfuse traces now
-  carry more (AGENT, TOOL, RETRIEVER, EMBEDDING appear in lftrace's examples).
-- **G8** stdout is data only, stderr is diagnostics, colour only on a terminal,
-  exit codes separate "not found", "bad credentials", "network" and "API error".
-- **G9** Credentials: the same variables as the official CLI
+- **G6** stdout is data only, stderr is diagnostics, colour only on a
+  terminal, and exit codes separate "not found", "bad credentials", "network"
+  and "API error".
+- **G7** Credentials use the same variables as the official CLI
   (`LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY`, `LANGFUSE_HOST` or
-  `LANGFUSE_BASE_URL`), so a machine set up for one works for the other.
-- **G10** `--file trace.json` reads a trace exported from the Langfuse page,
-  so the tool is useful before any API access is set up.
+  `LANGFUSE_BASE_URL`).
+- **G8** `--file trace.json` reads a trace from a file instead of a server.
 
 ### `pistui ls`
 
 Recent traces, one line each: id, name, time, duration, cost, error count.
-Filters: `--since 1h`, `--errors`, `--name`, `--session`, `--user`, `--tag`,
-`--limit`. `--json` as above. Always time-bounded (default: last 24 h).
+Filters: `--since`, `--errors`, `--name`, `--session`, `--user`, `--tag`,
+`--limit`. `ls --session <id>` lists a conversation's turns in order.
 
-### `pistui tui`: milestone 2
+### `pistui` (the terminal UI)
 
-A ratatui interface over the same data and the same tree renderer: trace list,
-span tree with latency bars, detail pane, filter, and `y` to copy the current
-trace or span in the agent format. This is what the name always promised.
+Built with ratatui. Three panes:
+
+- **Left:** the trace list, filterable, optionally grouped by session.
+- **Middle:** the selected trace as the run view. One key switches it to the
+  full tree, another to timing bars.
+- **Right:** the selected step's full input and output.
+
+Keys: move, filter, toggle hidden steps, jump to the next error, previous and
+next turn of the same conversation, and `y` to copy the current trace or step
+in the `get` format for pasting to an agent.
+
+Colour carries meaning only: errors, warnings and the kind of step. Nothing
+decorative.
 
 ### `pistui web`
 
-The existing browser UI, kept and not extended. It shares the client, so the
-migration fixes it too. Bare `pistui` prints help until the TUI exists, then
-opens the TUI. Nobody depends on the current default (0 stars, no releases).
+The existing browser UI. Kept working, not extended.
 
 ### The skill file
 
-`skills/pistui/SKILL.md`, about 30 lines: when to use `get`, `ls`, `--span`,
-`--errors`. This is how other people's agents learn the tool exists.
+`skills/pistui/SKILL.md`, about 30 lines, telling an agent when to use `get`,
+`ls`, `--step` and `--errors`.
 
-## 6. Not in scope
+## 6. Sources of traces
 
-- The promptfoo-style eval runner. A separate project, later; it would reuse
-  this renderer.
-- Writing to Langfuse (scores, prompts, datasets). The official CLI does it.
-- An MCP server. The point is to not need one.
-- Other backends (LangSmith, Phoenix, raw OpenTelemetry).
-- Diagrams (boxes, sequence, Mermaid). lftrace does them; a plain tree costs
-  fewer characters and survives deep traces.
-- "Explain this trace" inside the CLI. The agent reading the output is the
-  explainer. The existing web-UI explain feature stays as it is.
+One internal seam, three sources behind it. The views do not know which is in
+use.
 
-## 7. Language
+1. **Langfuse, old read endpoints** (`/traces`, `/observations`, `/scores`).
+   This is what the bank's Langfuse 3.x serves and what pistui already speaks.
+   The existing client stays.
+2. **Langfuse, new read endpoints** (`/v2/observations`, `/v3/scores`). Served
+   by Langfuse 4 and by Langfuse Cloud, which removed the old ones on
+   2026-11-16. New client, added beside the old one. Differences it has to
+   absorb: no trace object (a trace is its rows grouped by `traceId`), cursor
+   paging, time-bounded queries, payloads as raw strings, and fields that are
+   absent unless their group is requested.
+3. **A file.** An exported trace JSON.
 
-**The honest comparison.** For `get` alone, Python wins on time to a working
-tool: lftrace is the proof, about 1,000 lines built in roughly a month by one
-person, already on the new API. Speed is not an argument either way; the work
-is waiting on HTTP.
+Which Langfuse client to use is decided at startup from the server's version
+(`/api/public/health`), with a flag to force one.
 
-**Why Rust anyway**, in order of weight:
+Not in the first release: a built-in receiver that agents send traces to
+directly, with no Langfuse at all. It is the obvious way to reach people who
+do not run Langfuse. Decide after release, once the run view is proven.
 
-1. **The terminal UI.** ratatui is the reason to be in Rust. If M2 were
-   dropped, this reason goes away.
-2. **One static binary.** No Python, no Node, nothing to install on a
-   locked-down server; an agent's first call does not pay an `npx` download.
-3. **Existing code, counted properly.** Of pistui's roughly 3,000 lines, the
-   Langfuse client and its cache (about 1,150 lines, with the tests that mock
-   the old endpoints) are rewritten by the migration. What carries over is the
-   tree builder (`src/parser.rs`, 612 lines), the domain types, the web server
-   and the explain feature: about 1,500 lines. That is a head start, not the
-   decisive one I first claimed.
+## 7. Requirements from where it runs
 
-**So the rule is:** Rust for the binary. Not Rust: the skill file (markdown)
-and the web UI's JavaScript, which stay as they are. If M0 says stop (section
-8), the answer is no new code in any language.
+The main place of use is a bank's internal cluster, test and prod. That sets
+rules for everyone:
 
-**Current versions** (from the crates.io API, 2026-12-05):
+- **One file, no dependencies.** A static Linux binary and macOS builds, each
+  copyable by hand.
+- **One host.** The tool talks only to the Langfuse it was pointed at. No
+  update check, no usage reporting.
+- **"Explain" is off** unless a model endpoint is configured, and then it
+  calls only that endpoint.
+- **Synthetic data only in public.** Every fixture, example and recording
+  comes from throwaway agents. Nothing from the bank's Langfuse goes into the
+  repo or onto the development laptop.
+
+## 8. Language
+
+Rust for the binary. The reasons, in order:
+
+1. **The terminal UI is core, and ratatui is the library for it.**
+2. **One static binary** is a requirement (section 7), not a preference.
+3. **Existing code.** Of pistui's roughly 3,000 lines, the tree builder,
+   domain types, web server and, because the bank is on 3.x, the old-endpoint
+   client and its tests all stay.
+
+Where another language would win: for printing a trace as text and nothing
+else, Python gets there sooner, and lftrace shows it. That is not this
+product. Not Rust, and staying that way: the skill file and the web UI's
+JavaScript.
+
+Versions (crates.io API, 2026-12-05):
 
 | Crate | Version | Needs Rust | Note |
 |---|---|---|---|
-| ratatui | 0.30.2 | 1.88 | pistui declares 1.80, so the minimum rises to 1.88. Installed toolchain is 1.94. |
+| ratatui | 0.30.2 | 1.88 | pistui declares 1.80; the minimum rises to 1.88. Toolchain here is 1.94. |
 | crossterm | 0.29.0 | 1.63 | ratatui's default backend |
-| clap | 4.6.10 | 1.85 | already used (derive) |
-| insta | 1.49.0 | 1.66 | snapshot tests for `get` output |
-| tui-tree-widget | 0.24.1 | 1.86 | candidate for the span tree; confirm it builds against ratatui 0.30 at M2 |
+| clap | 4.6.10 | 1.85 | already used |
+| insta | 1.49.0 | 1.66 | snapshot tests |
+| tui-tree-widget | 0.24.1 | 1.86 | candidate for the tree view; confirm against ratatui 0.30 |
 
-Practices that follow from this:
+Practices:
 
-- Move the crate to edition 2024, since the minimum Rust rises past 1.85
-  anyway and ratatui and clap are already on it.
-- Snapshot-test every `get` output shape. The text format is the product, so
-  each change to it must show up as a reviewable diff.
-- Hand-write the two read calls with the existing reqwest setup. There is a
-  generated Langfuse API crate (`langfuse-client-base`), but pulling a full
-  generated client in for two endpoints is more code to trust than to write.
-- Prebuilt binaries for macOS and Linux from CI on a tag. There is no release
-  workflow today, only `ci.yml`.
+- Edition 2024, since the minimum Rust passes 1.85 anyway.
+- Snapshot tests on every output shape of `get` and on rendered terminal UI
+  frames. The format is the product; every change must show as a diff.
+- The run-view rule is a pure function from a trace to a list of steps, with
+  no I/O, so the command, the terminal UI and the tests share it.
+- The two Langfuse read calls are hand-written on the existing reqwest setup,
+  not pulled in from a generated client.
+- Release binaries built in CI on a tag. Today there is only `ci.yml`.
 
-## 8. Milestones
+## 9. Milestones
 
-Each ends with something run on a real Langfuse project. Sizes are estimates
-in days of focused work.
+Time is not the constraint; each milestone ends when it is good, on real
+traces. Rough sizes in days of focused work are a guide only.
 
-**M0a: Measure (half a day). Needs one thing from me: a Langfuse host and
-keys in the environment, and one real failing trace id.**
+**M0: Real traces and a benchmark (about 1 day).**
+A free Langfuse Cloud project. Two throwaway agents send traces to it: a small
+LangGraph agent with tools and at least one failing call, and
+`adk-eval-agent`. Captured traces are saved in the repo as fixtures. On one of
+them, record the size of the raw JSON and what an agent needs through the
+official CLI and through lftrace to find the failing step.
 
-On that trace, compare what an agent needs to answer "why did this fail":
+**M1: Sources (2 to 3 days).**
+The seam, the new-endpoint client beside the old one, version detection, and
+file loading. Done when `pistui web` shows a trace from the Cloud project and
+the old-endpoint tests still pass.
 
-1. the downloaded JSON pasted in (size);
-2. the Langfuse MCP (size of tool schema plus responses);
-3. `@langfuse/cli` with the official skill (commands run, total size);
-4. `lftrace --mermaid` (size, and whether the answer is reachable without
-   inputs and outputs);
-5. a hand-written target `get` output for the same trace.
+**M2: The run view, `get`, `ls` (3 to 4 days).**
+Done when, on the fixtures, the default `get` output meets the bar in section
+10 and reads correctly for both the LangGraph and the non-LangGraph trace.
 
-Also run pistui 0.3.0 once to confirm whether it is broken.
+**M3: The terminal UI (5 to 8 days).**
+Done when I can find a trace, read it, jump to its error and copy a step to an
+agent without the browser, and it holds up on a trace with hundreds of steps.
 
-**Go / no-go, straight after M0a.** Stop if either holds:
+**M4: Release (1 to 2 days).**
+Binaries for macOS and static Linux from CI, the skill file, a README rebuilt
+around a terminal recording, the move to the project's own GitHub home
+(section 11).
 
-- path 3 answers in two commands at under about twice the size of the target;
-  then the product is a 30-line skill with a `jq` recipe;
-- path 4 answers correctly; then the right move is contributing payloads to
-  lftrace, or using it, and the only remaining case for pistui is the TUI.
+**After release, in order of likely value:** the merged conversation view
+across a session's turns; the built-in receiver; the promptfoo-style eval
+runner as a separate project reusing the run view.
 
-**M0b: Migrate (1 to 2 days).** Move the client to `/v2/observations` and
-`/v3/scores`: cursor paging, field groups, raw-string payloads, grouping rows
-into traces, tolerant observation kinds. Keep the old endpoints only if my
-server needs them (open question 1). Done when the existing web UI shows a
-real trace again.
+## 10. The bar
 
-**M1: `get`, `ls`, skill, release (2 to 3 days). Version 0.4.**
-Done when an agent given only a trace id and the skill file answers "why did
-this fail" correctly on three different real traces, with no JSON download
-and no MCP, and the binary installs with one command on macOS and Linux.
+Measured on the M0 fixtures, fixed before M2 ends:
 
-**M2: `tui` (4 to 6 days). Version 0.5.**
-Done when I can find a trace from the last hour, open it and copy a span to an
-agent without touching the browser.
+- The default `get` output is a set fraction of the raw trace JSON's size. The
+  fraction is chosen after M0's measurement; the working target is under one
+  tenth.
+- An agent given only a trace id and the skill file names the failing step and
+  its cause in at most two commands, on three different traces.
+- A person reading the run view of a trace they have not seen can say what the
+  agent did and where it failed without opening the tree.
 
-**Launch at M1, not M2:** a short terminal recording, the README rewritten
-around `get`, a post in Langfuse's GitHub Discussions. The ratatui showcase
-comes with M2.
+## 11. Publishing
 
-Total to a public 0.4: about a week. To 0.5: about two.
+- The name stays `pistui`. It is free on crates.io and on GitHub.
+- The project moves to a GitHub organization of the same name, `pistui/pistui`,
+  so it is presented as a project and not headlined with a person's name. I
+  stay a visible member.
+- Copyright lines become "the pistui authors" and the `authors` field in
+  `Cargo.toml` is dropped. Existing history is kept.
+- **Before the public launch:** check whether my employment contract or the
+  bank's policy requires declaring an open-source side project, and what
+  approval is needed to run a self-built tool against the internal Langfuse.
+- Launch: the README recording, a post in Langfuse's GitHub Discussions, the
+  ratatui showcase.
 
-## 9. Risks
+## 12. Decisions
 
-1. **Langfuse adds a trace view to its own CLI.** It is actively developed and
-   aimed at agents. Mitigation: ship M1 quickly, stay narrow on reading traces
-   well, and accept that the TUI is the part they are least likely to build.
-2. **The saving is smaller than assumed.** The official CLI's default field
-   groups already leave payloads out. M0a measures this before anything is
-   built.
-3. **Small audience.** The official CLI, from Langfuse itself, has 71 stars;
-   its skill has 352; lftrace has 1 after six weeks. Realistic outcome is tens
-   to low hundreds of users, not thousands. "Gets users quickly" is the
-   weakest part of this plan. What argues for doing it anyway: I use it daily,
-   and it is the renderer the eval runner needs later.
-4. **Two API generations.** Supporting both old and new endpoints doubles the
-   client. Avoid unless open question 1 forces it.
-5. **Big traces.** Hundreds of observations mean several pages and a long
-   tree. `get` needs a line budget and collapsing of repeated siblings; the
-   rule is to be set against a real large trace in M1.
+| Decision | Taken by |
+|---|---|
+| The product is for me and for agents equally; the Langfuse page being hard to read is half the problem | me |
+| Rust, stars, users, usefulness all wanted; none dropped | me |
+| Main view is the flat run view; wrappers hidden; tree is secondary | proposed, I agreed |
+| Used mostly on the bank's self-hosted Langfuse (3.x, upgrade to 4 expected) and locally on 4 | me |
+| Speak both old and new Langfuse endpoints behind one seam | follows from the above |
+| Langfuse plus files in the first release; receiver later | delegated |
+| Framework-agnostic: one generic rule; the bank's traces are LangGraph | me |
+| First public release has the commands and the terminal UI together | proposed |
+| Time is not the constraint | me |
+| No stop rule; a measured bar instead | delegated |
+| Static binary, one host, explain off by default, synthetic data only | proposed; bank install is a later request |
+| A trace is the unit; a session is navigation | delegated |
+| Web UI frozen; three-pane terminal layout; colour only for meaning | delegated |
+| I want the product; the code is written for me | me |
+| Name stays `pistui` | delegated |
+| Development traces from a free Langfuse Cloud project | me |
+| Published from a `pistui` organization, not headlined with my name | me |
 
-## 10. Open questions
+## 13. Still open
 
-1. Which Langfuse do I use: Cloud, or self-hosted and which version? No host
-   is configured in the shell on this Mac. Decides whether the old endpoints
-   must stay.
-2. Does `/v2/observations` require a time range when `traceId` is given? If
-   so, `get <id>` needs a default window and a `--since` flag.
-3. How do tool calls appear in my traces: as their own observations, inside
-   generation output, or both? Decides how much of G2 comes first.
-4. "The line choose UI is confusing": which screen was that about? If it is
-   pistui's trace list, it belongs in M2's requirements.
-
-## 11. What the self-review changed
-
-- **Found a direct competitor I had listed as "not read yet".** lftrace is the
-  same idea in Python. It is now in the baseline and has its own stop rule.
-- **Rust's case got weaker and more honest.** "3,000 lines already exist"
-  became "about 1,500 carry over"; the TUI is now the first reason, and the
-  section says Python wins for `get` alone.
-- **Go / no-go moved before the migration**, not after it, and the MCP was
-  added to the baseline because it is one of the two things I use today.
-- **Scores were missing from the migration.** They moved to a different
-  endpoint too.
-- **"Gets users" was oversold.** The official CLI's 71 stars is the real
-  signal; risk 3 now says so.
-- **Milestones had no sizes.** They do now.
-- **Two claims were softened** to what the sources say: the self-hosted
-  version floor, and which crate versions were checked where.
+1. The bank's exact Langfuse version ("I think 3"). One request to
+   `/api/public/health` on the work network settles it.
+2. Whether `/v2/observations` needs a time range when a trace id is given. If
+   so, `get` needs a default window. Settled in M1 against the Cloud project.
+3. The exact size fraction for the bar. Settled after M0.
+4. The employment and policy check. Before launch.
+5. Risks that stay risks: Langfuse may add a trace view to its own CLI; the
+   audience of Langfuse users who work in a terminal is small (the official
+   CLI has 71 stars), which is why the receiver is next after release.
