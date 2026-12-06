@@ -10,9 +10,12 @@ A synthetic multi-agent trace (40 to 600 workers, retries, parallel tools,
 malformed rows, hostile bytes; generator `gen_monster.py`). Remove each line
 when its fix is committed with a test.
 
-- **A cut still loses the end past 20,000 rows** on the current API, which is
-  read up to that ceiling. `get` and the UIs keep the start and the end of what
-  was read. The legacy API reads every page, so it has no ceiling.
+- **Past 20,000 rows the real end of a run is never fetched** on the current
+  API. `get` and the terminal UI now say so ("the end of the run is not shown",
+  "END NOT READ"); the rows themselves are still missing. The legacy API reads
+  every page.
+- **RETRIED ignores the lane:** a failure is marked retried when any later step
+  with the same kind, name and input succeeded, even in another sub-agent.
 - **Agent labels are a heuristic:** a step is labelled with the AGENT step
   directly under the root, when there are two or more differently named ones
   (a LangGraph run repeats one name and gets none). Agents that share a name, sit

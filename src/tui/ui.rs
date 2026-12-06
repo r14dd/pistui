@@ -268,6 +268,9 @@ fn draw_steps(f: &mut Frame, area: Rect, app: &mut App) {
             if d.stats.truncated {
                 parts.push(format!("CUT {} rows", d.stats.omitted));
             }
+            if d.stats.tail_unread {
+                parts.push("END NOT READ".to_string());
+            }
             if d.stats.total_tokens_in + d.stats.total_tokens_out > 0 {
                 parts.push(format!(
                     "{}/{} tok",

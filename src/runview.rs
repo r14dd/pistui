@@ -854,6 +854,11 @@ pub fn render_text(trace: &Trace, stats: &TraceStats, rv: &RunView, opts: &Rende
             if stats.omitted == 1 { "is" } else { "are" }
         ));
     }
+    if stats.tail_unread {
+        out.push_str(
+            "CUT: the API has more rows than the 20,000 read; the end of the run is not shown\n",
+        );
+    }
     let next = origin_to_read(rv).or_else(|| rv.visible().last());
     match next {
         Some(s) => out.push_str(&format!(
@@ -1110,6 +1115,10 @@ mod tests {
         assert!(
             render_text(&trace, &stats, &rv, &opts)
                 .contains("CUT: 7 observations from the middle of the run are left out")
+        );
+        stats.tail_unread = true;
+        assert!(
+            render_text(&trace, &stats, &rv, &opts).contains("the end of the run is not shown")
         );
     }
 

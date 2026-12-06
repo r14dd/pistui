@@ -212,6 +212,7 @@ pub fn trace_from_rows(rows: &[Row], sum_cost: bool) -> Option<Trace> {
         latency: root.latency,
         total_cost: cost,
         level: root.level.clone(),
+        rows_unread: false,
     })
 }
 
@@ -261,7 +262,7 @@ impl Client {
             .map(str::to_string))
     }
 
-    async fn v2_rows(&self, params: &[(&str, String)], max: usize) -> Result<Vec<Row>> {
+    async fn v2_rows(&self, params: &[(&str, String)], max: usize) -> Result<(Vec<Row>, bool)> {
         let url = format!("{}/api/public/v2/observations", self.base_url);
         let mut rows: Vec<Row> = Vec::new();
         let mut cursor: Option<String> = None;
@@ -284,8 +285,9 @@ impl Client {
                 break;
             }
         }
+        let more = cursor.is_some() || rows.len() > max;
         rows.truncate(max);
-        Ok(rows)
+        Ok((rows, more))
     }
 
     /// Recent traces, newest first, one per root observation. Cost is left
@@ -293,7 +295,7 @@ impl Client {
     pub async fn v2_list_traces(&self) -> Result<Vec<Trace>> {
         let from = (chrono::Utc::now() - chrono::Duration::days(LIST_WINDOW_DAYS))
             .to_rfc3339_opts(SecondsFormat::Millis, true);
-        let rows = self
+        let (rows, _) = self
             .v2_rows(
                 &[
                     ("filter", ROOT_FILTER.to_string()),
@@ -317,7 +319,7 @@ impl Client {
 
     /// A trace and its observations. Needs no time range when the id is known.
     pub async fn v2_trace(&self, trace_id: &str) -> Result<(Trace, Vec<Observation>)> {
-        let rows = self
+        let (rows, more) = self
             .v2_rows(
                 &[
                     ("traceId", trace_id.to_string()),
@@ -327,7 +329,9 @@ impl Client {
                 MAX_PAGES * PAGE_LIMIT as usize,
             )
             .await?;
-        let trace = trace_from_rows(&rows, true).ok_or_else(|| Error::NotFound(trace_id.into()))?;
+        let mut trace =
+            trace_from_rows(&rows, true).ok_or_else(|| Error::NotFound(trace_id.into()))?;
+        trace.rows_unread = more;
         Ok((trace, rows.into_iter().map(Row::into_observation).collect()))
     }
 
@@ -521,6 +525,22 @@ mod tests {
         let (trace, obs) = client.v2_trace("t-1").await.unwrap();
         assert_eq!(obs.len(), 14);
         assert_eq!(trace.name.as_deref(), Some("support-agent"));
+        assert!(!trace.rows_unread);
+    }
+
+    #[tokio::test]
+    async fn v2_trace_says_when_pages_remain_past_the_ceiling() {
+        let server = MockServer::start().await;
+        Mock::given(method("GET"))
+            .and(path("/api/public/v2/observations"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(
+                serde_json::json!({"data": fixture("ok")["observations"], "meta": {"cursor": "more"}}),
+            ))
+            .mount(&server)
+            .await;
+        let client = Client::with_base_url(server.uri());
+        let (trace, _) = client.v2_trace("t-1").await.unwrap();
+        assert!(trace.rows_unread);
     }
 
     #[tokio::test]

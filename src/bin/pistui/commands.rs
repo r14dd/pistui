@@ -105,6 +105,7 @@ pub async fn get(conn: &Conn, a: &Get) -> Result<()> {
     let (mut stats, rv) = build(&obs, &scores);
     stats.truncated = omitted > 0;
     stats.omitted = omitted;
+    stats.tail_unread = trace.rows_unread;
 
     if let Some(n) = a.step {
         let Some(step) = rv.by_number(n) else {

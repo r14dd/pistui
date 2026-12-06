@@ -148,6 +148,9 @@ pub struct Trace {
     /// gives one; the legacy API does not.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub level: Option<String>,
+    /// The API had more rows than we read: the end of the run is missing.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub rows_unread: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -248,6 +251,9 @@ pub struct TraceStats {
     pub truncated: bool,
     /// Rows left out of the middle of a cut trace.
     pub omitted: usize,
+    /// Rows past the read ceiling were never fetched, so the real end is missing.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub tail_unread: bool,
     /// Scores on the trace itself (an eval result such as `resolved=false`).
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub scores: Vec<Score>,

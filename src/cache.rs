@@ -89,6 +89,7 @@ impl TraceCache {
         let (tree, mut stats) = parser::build_tree(&observations, &scores);
         stats.truncated = omitted > 0;
         stats.omitted = omitted;
+        stats.tail_unread = trace.rows_unread;
 
         let detail = CachedDetail {
             trace: trace.clone(),

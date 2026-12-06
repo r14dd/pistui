@@ -322,6 +322,7 @@ fn compute_stats(roots: &[SpanNode], observations: &[Observation]) -> TraceStats
         orphan_count: 0,
         truncated: false,
         omitted: 0,
+        tail_unread: false,
         scores: Vec::new(),
         model_breakdown: Vec::new(),
     };

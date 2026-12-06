@@ -230,6 +230,7 @@ mod tests {
             latency: Some(3.2),
             total_cost: Some(0.012),
             level: None,
+            rows_unread: false,
         }
     }
 
@@ -314,6 +315,7 @@ mod tests {
             orphan_count: 0,
             truncated: false,
             omitted: 0,
+            tail_unread: false,
             scores: Vec::new(),
             model_breakdown: Vec::new(),
         }
