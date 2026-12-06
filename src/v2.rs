@@ -321,7 +321,8 @@ impl Client {
                     ("traceId", trace_id.to_string()),
                     ("fields", TRACE_FIELDS.to_string()),
                 ],
-                MAX_TRACE_ROWS,
+                // one more than `get` keeps, so a trace of exactly that size is not called cut
+                MAX_TRACE_ROWS + 1,
             )
             .await?;
         let trace = trace_from_rows(&rows, true).ok_or_else(|| Error::NotFound(trace_id.into()))?;

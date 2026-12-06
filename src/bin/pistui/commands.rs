@@ -96,10 +96,12 @@ pub async fn get(conn: &Conn, a: &Get) -> Result<()> {
             .context("the file holds no trace")?,
         (None, None) => bail!("pass a trace id (find one with `pistui ls`)"),
     };
-    let (trace, obs, scores) = source.trace_detail(&id).await?;
+    let (trace, mut obs, scores) = source.trace_detail(&id).await?;
+    // `get` keeps this many rows; more than that and it says so
+    let cut = obs.len() > pistui::v2::MAX_TRACE_ROWS;
+    obs.truncate(pistui::v2::MAX_TRACE_ROWS);
     let (mut stats, rv) = build(&obs, &scores);
-    // the reader stops at this many rows: reaching it means the trace may be longer
-    stats.truncated = obs.len() >= pistui::v2::MAX_TRACE_ROWS;
+    stats.truncated = cut;
 
     if let Some(n) = a.step {
         let Some(step) = rv.by_number(n) else {

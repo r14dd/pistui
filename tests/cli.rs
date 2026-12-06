@@ -200,3 +200,40 @@ fn get_json_errors_keeps_only_the_failure_and_its_ancestors() {
     assert!(!steps.is_empty() && steps.len() < all["steps"].as_array().unwrap().len());
     assert!(steps.iter().any(|s| s["health"] == "failed"));
 }
+
+fn trace_file(name: &str, rows: usize) -> String {
+    let mut obs = vec![
+        serde_json::json!({"id":"r","traceId":"t","type":"SPAN","name":"root",
+        "startTime":"2026-12-06T00:00:00Z","endTime":"2026-12-06T00:00:01Z"}),
+    ];
+    for i in 1..rows {
+        obs.push(
+            serde_json::json!({"id":format!("o{i}"),"traceId":"t","type":"TOOL","name":"t",
+            "startTime":"2026-12-06T00:00:00Z","endTime":"2026-12-06T00:00:01Z",
+            "parentObservationId":"r","input":"{}","output":"{}"}),
+        );
+    }
+    let doc = serde_json::json!({"trace":{"id":"t","name":"x","timestamp":"2026-12-06T00:00:00Z"},"observations":obs});
+    let dir = std::env::temp_dir().join(format!("pistui-cut-{}-{name}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let p = dir.join("t.json");
+    std::fs::write(&p, doc.to_string()).unwrap();
+    p.to_string_lossy().into_owned()
+}
+
+#[test]
+fn get_says_cut_only_above_the_row_limit() {
+    let exact = trace_file("exact", 5000);
+    let over = trace_file("over", 5001);
+    let out = stdout(&pistui(&["get", "--file", &exact, "--budget", "20"]));
+    assert!(!out.contains("CUT"), "exactly the limit is not a cut");
+    let out = stdout(&pistui(&["get", "--file", &over, "--budget", "20"]));
+    assert!(
+        out.contains("CUT: only the first 5000 observations"),
+        "{}",
+        &out[out.len().saturating_sub(300)..]
+    );
+    let json = stdout(&pistui(&["get", "--file", &over, "--json"]));
+    let v: serde_json::Value = serde_json::from_str(&json).unwrap();
+    assert_eq!(v["truncated"], true);
+}

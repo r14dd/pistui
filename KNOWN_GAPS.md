@@ -37,10 +37,10 @@ delete one because it is inconvenient. Last updated 2026-12-06.
 
 ## The run view
 
-- **Long traces are cut, and now say so, but at two sizes.** `get` reads up to
-  5,000 observations, the terminal UI and web UI 2,000. Both print or show CUT;
-  cost and counts then cover the part read. Checked with a test, not on a real
-  trace that long. On the legacy API `get` warns at 5,000 although it reads all.
+- **Long traces are cut, and say so, but at two sizes.** `get` keeps 5,000
+  observations, the terminal UI and web UI 2,000. Both print or show CUT; cost
+  and counts then cover the part kept. Checked with tests, not on a real trace
+  that long.
 - **`ls --errors` needs the current API.** On the legacy API it refuses, since
   that API does not say which traces failed.
 - **An empty tool marker still shows** when an agent sends no payloads at all
@@ -49,8 +49,6 @@ delete one because it is inconvenient. Last updated 2026-12-06.
   the step pane on the right, but nothing on the row says it was cut.
 - **Trace names over 48 columns are still cut** in the trace list (the list
   grows with the terminal up to that width).
-- **The CUT line's count** is the sum of the span, generation and event counters,
-  which can differ from the rows read; the test for it uses a hand-set flag.
 - **Colour:** `get` prints plain text; the terminal UI colours by meaning only.
 
 ## Not measured
