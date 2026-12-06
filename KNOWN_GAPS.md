@@ -57,7 +57,7 @@ Everything below is why a green test run does not yet mean the product is good.
 
 ## What the case corpus covers, and what it does not
 
-`examples/agents/gen_cases.py` writes about 75 synthetic traces (about 82 with
+`examples/agents/gen_cases.py` writes about 75 synthetic traces (about 80 with
 `--big`): odd shapes (deep, wide, loops, cycles, orphans, duplicate ids), every
 failure pattern (first, middle, last, retried, exhausted, hidden in a cut),
 payload shapes, timestamps, kinds, hostile bytes in every field, and files that
