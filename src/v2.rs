@@ -301,10 +301,16 @@ impl Client {
                 MAX_LIST_ROWS,
             )
             .await?;
-        Ok(rows
+        let mut traces: Vec<Trace> = rows
             .iter()
             .filter_map(|r| trace_from_rows(std::slice::from_ref(r), false))
-            .collect())
+            .collect();
+        // a trace with several root spans lists once, at its earliest
+        traces.sort_by(|a, b| a.timestamp.cmp(&b.timestamp));
+        let mut seen = std::collections::HashSet::new();
+        traces.retain(|t| seen.insert(t.id.clone()));
+        traces.sort_by(|a, b| b.timestamp.cmp(&a.timestamp));
+        Ok(traces)
     }
 
     /// A trace and its observations. Needs no time range when the id is known.

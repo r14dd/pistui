@@ -103,3 +103,35 @@ fn ls_lists_the_trace_in_a_file() {
     let none = pistui(&["ls", "--file", &file, "--name", "nothing-like-this"]);
     assert_eq!(stdout(&none), "no traces match\n");
 }
+
+#[test]
+fn step_with_json_is_refused_not_ignored() {
+    let file = fixture("tool_error.json");
+    let out = pistui(&["get", "--file", &file, "--step", "4", "--json"]);
+    assert_eq!(out.status.code(), Some(2));
+}
+
+#[test]
+fn a_bad_age_is_an_error_not_a_panic() {
+    let file = fixture("tool_error.json");
+    for age in ["5д", "x", ""] {
+        let out = pistui(&["ls", "--file", &file, "--since", age]);
+        assert_eq!(out.status.code(), Some(2), "{age:?}");
+        assert!(String::from_utf8_lossy(&out.stderr).contains("cannot read"));
+    }
+}
+
+#[test]
+fn a_closed_pipe_ends_quietly() {
+    use std::process::Stdio;
+    let file = fixture("big.json");
+    let mut child = Command::new(env!("CARGO_BIN_EXE_pistui"))
+        .args(["get", "--file", &file, "--tree", "--full"])
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    drop(child.stdout.take());
+    let out = child.wait_with_output().unwrap();
+    assert!(!String::from_utf8_lossy(&out.stderr).contains("panicked"));
+}

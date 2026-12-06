@@ -33,7 +33,7 @@ pub async fn connect(conn: &Conn, announce: bool) -> Result<(Source, Option<Stri
     if announce {
         eprintln!(
             "connecting to {host} (key: {}…)",
-            &public_key[..public_key.len().min(8)]
+            public_key.chars().take(8).collect::<String>()
         );
     }
     let client = pistui::langfuse::Client::new(host, public_key, secret_key)
@@ -44,10 +44,18 @@ pub async fn connect(conn: &Conn, announce: bool) -> Result<(Source, Option<Stri
         cli::Api::V2 => ApiChoice::Fixed(Api::V2),
     };
     let (source, note) = source::detect(client, choice).await;
-    if announce {
-        eprintln!("using the {note}");
+    if announce || note.contains("check failed") {
+        eprintln!("using the {note}; if this is a Langfuse 3.x server, pass --api legacy");
     }
     Ok((source, Some(host.clone())))
+}
+
+/// Write to stdout. A reader that went away (`| head`) ends the run quietly.
+fn emit(s: &str) {
+    use std::io::Write;
+    if std::io::stdout().write_all(s.as_bytes()).is_err() {
+        std::process::exit(0);
+    }
 }
 
 /// Exit codes agents can branch on: 3 credentials, 4 network, 5 the server
@@ -96,7 +104,7 @@ pub async fn get(conn: &Conn, a: &Get) -> Result<()> {
                 rv.shown_count()
             );
         };
-        print!("{}", runview::render_step(step));
+        emit(&runview::render_step(step));
         return Ok(());
     }
 
@@ -107,12 +115,12 @@ pub async fn get(conn: &Conn, a: &Get) -> Result<()> {
         budget: a.budget,
     };
     if a.json {
-        println!(
-            "{}",
+        emit(&format!(
+            "{}\n",
             serde_json::to_string(&json_run(&trace, &stats, &rv, &opts))?
-        );
+        ));
     } else {
-        print!("{}", runview::render_text(&trace, &stats, &rv, &opts));
+        emit(&runview::render_text(&trace, &stats, &rv, &opts));
     }
     Ok(())
 }
@@ -174,7 +182,8 @@ fn json_run(
 /// "30m", "2h", "7d" as a duration.
 fn parse_age(s: &str) -> Result<chrono::Duration> {
     let s = s.trim();
-    let (num, unit) = s.split_at(s.len().saturating_sub(1));
+    let split = s.char_indices().last().map_or(0, |(i, _)| i);
+    let (num, unit) = s.split_at(split);
     let n: i64 = num
         .parse()
         .with_context(|| format!("cannot read {s:?} as an age; use 30m, 2h or 7d"))?;
@@ -213,6 +222,9 @@ pub async fn ls(conn: &Conn, a: &Ls) -> Result<()> {
         traces.retain(|t| t.tags.contains(tag));
     }
     if a.errors {
+        if matches!(source, Source::Legacy(_)) {
+            bail!("--errors needs the current API: the legacy API does not say which traces failed (use `pistui get` on a trace)");
+        }
         traces.retain(|t| t.level.as_deref() == Some("ERROR"));
     }
     let total = traces.len();
@@ -234,11 +246,11 @@ pub async fn ls(conn: &Conn, a: &Ls) -> Result<()> {
                 })
             })
             .collect();
-        println!("{}", serde_json::to_string(&rows)?);
+        emit(&format!("{}\n", serde_json::to_string(&rows)?));
         return Ok(());
     }
     if traces.is_empty() {
-        println!("no traces match");
+        emit("no traces match\n");
         return Ok(());
     }
     for t in &traces {
@@ -252,21 +264,21 @@ pub async fn ls(conn: &Conn, a: &Ls) -> Result<()> {
             t.latency
                 .map(|s| runview::fmt_duration(s * 1000.0))
                 .unwrap_or_else(|| "-".into()),
-            t.name.clone().unwrap_or_else(|| "(unnamed)".into()),
+            runview::clean(t.name.as_deref().unwrap_or("(unnamed)")),
         ];
         if let Some(s) = &t.session_id {
-            parts.push(format!("session {s}"));
+            parts.push(format!("session {}", runview::clean(s)));
         }
         if !t.tags.is_empty() {
-            parts.push(format!("tags {}", t.tags.join(",")));
+            parts.push(format!("tags {}", runview::clean(&t.tags.join(","))));
         }
         if t.level.as_deref() == Some("ERROR") {
             parts.push("FAILED".into());
         }
-        println!("{}", parts.join("  "));
+        emit(&format!("{}\n", parts.join("  ")));
     }
     if total > traces.len() {
-        println!("… {} more (--limit)", total - traces.len());
+        emit(&format!("… {} more (--limit)\n", total - traces.len()));
     }
     Ok(())
 }

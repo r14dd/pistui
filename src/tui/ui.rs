@@ -241,7 +241,7 @@ fn payload_lines(label: &str, v: &Option<serde_json::Value>, out: &mut Vec<Line<
             return;
         }
         // a model's words read better as text than as an escaped JSON string
-        Some(serde_json::Value::String(s)) => s.clone(),
+        Some(serde_json::Value::String(s)) => runview::clean(s),
         Some(v) => serde_json::to_string_pretty(v).unwrap_or_default(),
     };
     let total = text.chars().count();

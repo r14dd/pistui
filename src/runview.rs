@@ -218,15 +218,15 @@ fn walk(nodes: &[SpanNode], depth: usize, out: &mut Vec<Step>) {
             id: node.id.clone(),
             kind,
             raw_kind: node.kind,
-            name: node.name.clone(),
-            model: node.model.clone(),
+            name: clean(&node.name),
+            model: node.model.as_deref().map(clean),
             start_time: node.start_time.clone(),
             duration_ms: node.duration_ms,
             tokens_in: node.tokens_in,
             tokens_out: node.tokens_out,
             cost: node.cost,
             health,
-            message: failure_message(node, health, warn),
+            message: failure_message(node, health, warn).map(|m| clean(&m)),
             input: node.input.clone(),
             output: node.output.clone(),
             metadata: node.metadata.clone(),
@@ -374,8 +374,22 @@ fn fmt_size(bytes: usize) -> String {
 }
 
 /// Cut `s` to `max` characters and say how much was dropped.
+/// Text from a trace is written by users and models. Control characters in it
+/// (an ESC starts a terminal command) are replaced so printing it is safe.
+pub fn clean(s: &str) -> String {
+    s.chars()
+        .map(|c| {
+            if c.is_control() && c != '\n' && c != '\t' {
+                '\u{fffd}'
+            } else {
+                c
+            }
+        })
+        .collect()
+}
+
 pub fn clip(s: &str, max: usize) -> String {
-    let flat: String = s.split_whitespace().collect::<Vec<_>>().join(" ");
+    let flat: String = clean(s).split_whitespace().collect::<Vec<_>>().join(" ");
     // not worth cutting for a few characters
     if flat.chars().count() <= max + max / 4 {
         return flat;
@@ -494,7 +508,7 @@ fn short_time(ts: &str) -> String {
 pub fn header(trace: &Trace, stats: &TraceStats, rv: &RunView) -> String {
     let mut first = vec![
         format!("trace {}", trace.id),
-        trace.name.clone().unwrap_or_else(|| "(unnamed)".into()),
+        clean(trace.name.as_deref().unwrap_or("(unnamed)")),
         short_time(&trace.timestamp),
     ];
     if let Some(ms) = stats
@@ -816,5 +830,14 @@ mod tests {
         assert_eq!(message_text(&parts).as_deref(), Some("done"));
         assert_eq!(requested_tools(&parts), vec!["get"]);
         assert_eq!(message_text(&serde_json::json!({"content": ""})), None);
+    }
+
+    #[test]
+    fn control_characters_in_trace_text_are_replaced() {
+        assert_eq!(
+            clean("a\u{1b}]0;x\u{7}b\tc\nd"),
+            "a\u{fffd}]0;x\u{fffd}b\tc\nd"
+        );
+        assert!(!clip("\u{1b}[31mred", 50).contains('\u{1b}'));
     }
 }

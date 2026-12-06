@@ -68,7 +68,7 @@ pub struct Get {
     pub trace_id: Option<String>,
 
     /// Print one step in full, by its number in the run
-    #[arg(long, value_name = "N")]
+    #[arg(long, value_name = "N", conflicts_with = "json")]
     pub step: Option<usize>,
 
     /// Show every step, nested, instead of the run

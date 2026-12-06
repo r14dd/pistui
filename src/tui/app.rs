@@ -187,7 +187,11 @@ impl App {
                         self.scroll = 0;
                         self.select_first_step();
                     }
-                    Err(e) => self.error = Some(format!("could not load trace: {e}")),
+                    Err(e) => {
+                        self.detail = None;
+                        self.steps_state.select(None);
+                        self.error = Some(format!("could not load trace: {e}"));
+                    }
                 }
                 Vec::new()
             }
