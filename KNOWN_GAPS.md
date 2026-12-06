@@ -14,8 +14,16 @@ when its fix is committed with a test.
   read up to that ceiling. `get` and the UIs keep the start and the end of what
   was read. The legacy API reads every page, so it has no ceiling.
 - **Agent labels are a heuristic:** a step is labelled with the AGENT step
-  directly under the root, when there are two or more of those. A multi-agent run
-  whose agents sit deeper, or are not typed AGENT, gets no labels.
+  directly under the root, when there are two or more differently named ones
+  (a LangGraph run repeats one name and gets none). Agents that share a name, sit
+  deeper, or are not typed AGENT get no labels.
+- **A retried failure leaves its parents marked "propagated"** in `--tree`, as
+  Langfuse recorded them, though the error count says 0.
+- **The terminal UI and the web UI read every page of a long trace** (up to
+  20,000 rows) to show its end, then keep 2,000.
+- **Start order compares timestamps as text.** A trace mixing fractional and
+  whole seconds, or offsets other than `Z`, could be numbered out of order.
+- **`e` skips retried steps; `get --errors` lists them.**
 - **The terminal UI takes about 5 s to its first view of a 34 MB, 5,900-row
   trace**, and `get` about 8 s. A key now answers in about 0.2 s. Debug build
   only; a release build was not timed.

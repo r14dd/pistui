@@ -312,12 +312,13 @@ fn draw_steps(f: &mut Frame, area: Rect, app: &mut App) {
     // Only the rows on screen are built: a row's summary reads its whole payload,
     // and a long run has thousands of rows.
     let height = area.height.saturating_sub(2) as usize;
-    let selected = app.steps_state.selected().unwrap_or(0);
     let mut offset = app.steps_state.offset();
-    if selected < offset {
-        offset = selected;
-    } else if height > 0 && selected >= offset + height {
-        offset = selected + 1 - height;
+    if let Some(selected) = app.steps_state.selected() {
+        if selected < offset {
+            offset = selected;
+        } else if height > 0 && selected >= offset + height {
+            offset = selected + 1 - height;
+        }
     }
     let offset = offset.min(steps.len().saturating_sub(1));
     let end = (offset + height).min(steps.len());

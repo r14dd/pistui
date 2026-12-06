@@ -437,7 +437,7 @@ pub enum Row {
 }
 
 /// The steps to print, as indexes into `rv.steps`, in order. A run longer than
-/// `max_steps` keeps its first and last third and every failure; the rest
+/// `max_steps` keeps its first and last third and the first failures between; the rest
 /// becomes gaps that say how many steps they hide. `--tree` and `--errors`
 /// print everything they select.
 pub fn selection(rv: &RunView, opts: &RenderOpts) -> Vec<Row> {
@@ -457,8 +457,14 @@ pub fn selection(rv: &RunView, opts: &RenderOpts) -> Vec<Row> {
     let edge = opts.max_steps / 3;
     let mut rows = Vec::new();
     let mut gap = 0;
+    let mut failures_kept = 0;
     for (pos, &i) in index.iter().enumerate() {
-        let show = pos < edge || pos >= index.len() - edge || rv.steps[i].health == Health::Failed;
+        let in_middle = pos >= edge && pos < index.len() - edge;
+        // failures in the middle are kept too, up to a third of the cap, so a
+        // mass outage cannot make the cut run as long as the run it replaces
+        let failed = in_middle && rv.steps[i].health == Health::Failed && failures_kept < edge;
+        failures_kept += usize::from(failed);
+        let show = !in_middle || failed;
         if show {
             if gap > 0 {
                 rows.push(Row::Gap(gap));

@@ -10,10 +10,34 @@ pub fn window(obs: &mut Vec<Observation>, cap: usize) -> usize {
         return 0;
     }
     obs.sort_by(|a, b| a.start_time.cmp(&b.start_time));
-    let omitted = obs.len() - cap;
     let head = cap / 2;
-    obs.drain(head..head + omitted);
-    omitted
+    let tail_start = obs.len() - (cap - head);
+    // A failure in the middle must not vanish with it: keep the deepest failed
+    // rows there (a failed row whose own child failed is only the carrier), up to
+    // a quarter of the cap.
+    let failed = |o: &Observation| {
+        o.level
+            .as_deref()
+            .is_some_and(|l| l.eq_ignore_ascii_case("ERROR"))
+    };
+    let carriers: std::collections::HashSet<&str> = obs[head..tail_start]
+        .iter()
+        .filter(|o| failed(o))
+        .filter_map(|o| o.parent_observation_id.as_deref())
+        .collect();
+    let keep: std::collections::HashSet<String> = obs[head..tail_start]
+        .iter()
+        .filter(|o| failed(o) && !carriers.contains(o.id.as_str()))
+        .take(cap / 4)
+        .map(|o| o.id.clone())
+        .collect();
+    let before = obs.len();
+    let mut i = 0;
+    obs.retain(|o| {
+        i += 1;
+        i - 1 < head || i - 1 >= tail_start || keep.contains(&o.id)
+    });
+    before - obs.len()
 }
 
 pub fn build_tree(observations: &[Observation], scores: &[Score]) -> (Vec<SpanNode>, TraceStats) {
@@ -647,5 +671,31 @@ mod tests {
         assert_eq!(window(&mut rows, 6), 4);
         let ids: Vec<_> = rows.iter().map(|r| r.id.as_str()).collect();
         assert_eq!(ids, ["o0", "o1", "o2", "o7", "o8", "o9"]);
+    }
+
+    #[test]
+    fn window_keeps_a_failure_from_the_middle() {
+        let mut rows: Vec<Observation> = (0..20)
+            .map(|i| {
+                obs(
+                    &format!("o{i}"),
+                    None,
+                    SpanKind::Span,
+                    &format!("2026-01-01T00:00:{i:02}Z"),
+                    None,
+                )
+            })
+            .collect();
+        rows[10].level = Some("ERROR".into());
+        // its parent carries the error up and is not kept for itself
+        rows[10].parent_observation_id = Some("o9".into());
+        rows[9].level = Some("ERROR".into());
+        let dropped = window(&mut rows, 8);
+        let ids: Vec<_> = rows.iter().map(|r| r.id.as_str()).collect();
+        assert_eq!(
+            ids,
+            ["o0", "o1", "o2", "o3", "o10", "o16", "o17", "o18", "o19"]
+        );
+        assert_eq!(dropped, 11);
     }
 }
