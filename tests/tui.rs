@@ -226,3 +226,23 @@ fn tree_view_and_help_draw() {
     app.update(key('?'));
     assert!(screen(&mut app, 120, 40).contains("quit"));
 }
+
+#[test]
+fn reload_keeps_the_selected_trace() {
+    let list = || {
+        vec![
+            trace("a", None, "2026-12-06T04:00:00Z"),
+            trace("b", None, "2026-12-06T03:00:00Z"),
+            trace("c", None, "2026-12-06T02:00:00Z"),
+        ]
+    };
+    let mut app = app_with(list(), "tool_error");
+    app.update(key('j'));
+    app.update(Msg::Tick(DEBOUNCE_MS * 2));
+    assert_eq!(app.selected_trace().unwrap().id, "b");
+    // a new trace arrives at the top; the cursor stays on b
+    let mut fresh = list();
+    fresh.insert(0, trace("z", None, "2026-12-06T05:00:00Z"));
+    app.update(Msg::List(Ok(fresh)));
+    assert_eq!(app.selected_trace().unwrap().id, "b");
+}

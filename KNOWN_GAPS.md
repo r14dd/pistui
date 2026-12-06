@@ -41,8 +41,6 @@ delete one because it is inconvenient. Last updated 2026-12-06.
   cost is then summed over the part that was read.
 - **`ls --errors` needs the current API.** On the legacy API it refuses, since
   that API does not say which traces failed.
-- **The terminal UI's `r` reload returns the selection to the first trace.**
-
 - **WARNING-level steps are not flagged.** Only ERROR steps, and tools whose
   output is `{"error": ...}`, are.
 - **`get --json` ignores `--errors`.**

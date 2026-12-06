@@ -158,12 +158,14 @@ impl App {
             Msg::List(Ok(traces)) => {
                 self.dirty = true;
                 self.error = None;
+                let keep = self.selected_trace().map(|t| t.id.clone());
                 self.traces = traces;
-                self.list_state.select(if self.visible_traces().is_empty() {
-                    None
-                } else {
-                    Some(0)
-                });
+                let visible = self.visible_traces();
+                // a reload keeps the trace you were on, if it is still listed
+                let at = keep
+                    .and_then(|id| visible.iter().position(|t| t.id == id))
+                    .or(if visible.is_empty() { None } else { Some(0) });
+                self.list_state.select(at);
                 self.after_selection_change(true)
             }
             Msg::List(Err(e)) => {
