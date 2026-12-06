@@ -32,10 +32,11 @@ pub fn window(obs: &mut Vec<Observation>, cap: usize) -> usize {
         .map(|o| o.id.clone())
         .collect();
     let before = obs.len();
-    let mut i = 0;
+    let mut pos = 0;
     obs.retain(|o| {
-        i += 1;
-        i - 1 < head || i - 1 >= tail_start || keep.contains(&o.id)
+        let keep_it = pos < head || pos >= tail_start || keep.contains(&o.id);
+        pos += 1;
+        keep_it
     });
     before - obs.len()
 }
