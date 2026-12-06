@@ -3,9 +3,8 @@ use std::fmt;
 
 /// Observation kinds Langfuse reports. Newer servers and OpenTelemetry sources
 /// send more kinds than the original three; any kind not listed here is read
-/// as `Unknown` and never fails the parse.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
-#[serde(rename_all = "SCREAMING_SNAKE_CASE")]
+/// as `Other` with its own name kept, and never fails the parse.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum SpanKind {
     Span,
     Generation,
@@ -17,8 +16,73 @@ pub enum SpanKind {
     Embedding,
     Evaluator,
     Guardrail,
-    #[serde(other)]
-    Unknown,
+    Other(OtherKind),
+}
+
+/// A kind this program does not know, as an index into a small table of the
+/// names seen so far, so that `SpanKind` stays `Copy`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct OtherKind(u8);
+
+const MAX_OTHER_KINDS: usize = 32;
+static OTHER_KINDS: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
+
+impl SpanKind {
+    pub fn from_name(name: &str) -> SpanKind {
+        match name {
+            "SPAN" => Self::Span,
+            "GENERATION" => Self::Generation,
+            "EVENT" => Self::Event,
+            "AGENT" => Self::Agent,
+            "TOOL" => Self::Tool,
+            "CHAIN" => Self::Chain,
+            "RETRIEVER" => Self::Retriever,
+            "EMBEDDING" => Self::Embedding,
+            "EVALUATOR" => Self::Evaluator,
+            "GUARDRAIL" => Self::Guardrail,
+            other => {
+                let other = other.trim().to_uppercase();
+                let mut seen = OTHER_KINDS.lock().unwrap_or_else(|e| e.into_inner());
+                let at = match seen.iter().position(|n| *n == other) {
+                    Some(at) => at,
+                    None if seen.len() < MAX_OTHER_KINDS => {
+                        seen.push(other);
+                        seen.len() - 1
+                    }
+                    // past the table: all further new kinds share the last name
+                    None => MAX_OTHER_KINDS - 1,
+                };
+                Self::Other(OtherKind(at as u8))
+            }
+        }
+    }
+
+    /// The kind's own name when it is not one this program knows.
+    pub fn other_name(self) -> Option<String> {
+        match self {
+            Self::Other(OtherKind(i)) => {
+                let seen = OTHER_KINDS.lock().unwrap_or_else(|e| e.into_inner());
+                Some(
+                    seen.get(i as usize)
+                        .cloned()
+                        .unwrap_or_else(|| "UNKNOWN".into()),
+                )
+            }
+            _ => None,
+        }
+    }
+}
+
+impl Serialize for SpanKind {
+    fn serialize<S: serde::Serializer>(&self, s: S) -> std::result::Result<S::Ok, S::Error> {
+        s.collect_str(self)
+    }
+}
+
+impl<'de> Deserialize<'de> for SpanKind {
+    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> std::result::Result<Self, D::Error> {
+        Ok(Self::from_name(&String::deserialize(d)?))
+    }
 }
 
 impl fmt::Display for SpanKind {
@@ -34,7 +98,7 @@ impl fmt::Display for SpanKind {
             Self::Embedding => "EMBEDDING",
             Self::Evaluator => "EVALUATOR",
             Self::Guardrail => "GUARDRAIL",
-            Self::Unknown => "UNKNOWN",
+            Self::Other(_) => return f.write_str(&self.other_name().unwrap_or_default()),
         };
         f.write_str(s)
     }
@@ -247,7 +311,7 @@ mod tests {
             ("TOOL", SpanKind::Tool),
             ("CHAIN", SpanKind::Chain),
             ("RETRIEVER", SpanKind::Retriever),
-            ("SOMETHING_NEW", SpanKind::Unknown),
+            ("SOMETHING_NEW", SpanKind::from_name("SOMETHING_NEW")),
         ] {
             let json = format!("\"{text}\"");
             assert_eq!(serde_json::from_str::<SpanKind>(&json).unwrap(), kind);

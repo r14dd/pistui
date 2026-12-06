@@ -118,8 +118,8 @@ fn step_kind(kind: SpanKind, has_children: bool) -> StepKind {
         SpanKind::Evaluator | SpanKind::Guardrail => StepKind::Check,
         SpanKind::Event => StepKind::Event,
         SpanKind::Agent | SpanKind::Chain => StepKind::Wrapper,
-        SpanKind::Span | SpanKind::Unknown if has_children => StepKind::Wrapper,
-        SpanKind::Span | SpanKind::Unknown => StepKind::Step,
+        SpanKind::Span | SpanKind::Other(_) if has_children => StepKind::Wrapper,
+        SpanKind::Span | SpanKind::Other(_) => StepKind::Step,
     }
 }
 
@@ -219,7 +219,11 @@ fn walk(nodes: &[SpanNode], depth: usize, out: &mut Vec<Step>) {
             id: node.id.clone(),
             kind,
             raw_kind: node.kind,
-            name: clean_line(&node.name),
+            // an unknown kind is named, so it does not read as a plain step
+            name: match node.kind.other_name() {
+                Some(kind) => clean_line(&format!("{} ({kind})", node.name)),
+                None => clean_line(&node.name),
+            },
             model: node.model.as_deref().map(clean_line),
             start_time: node.start_time.clone(),
             duration_ms: node.duration_ms,
@@ -908,6 +912,22 @@ mod tests {
             unwrap_tool_result(&msg(r#"{"a":1}"#)),
             serde_json::json!({"a": 1})
         );
+    }
+
+    #[test]
+    fn an_unknown_step_kind_is_shown_under_its_own_name() {
+        let json = r#"{"trace":{"id":"t","name":"x","timestamp":"2026-12-06T00:00:00Z"},"observations":[
+            {"id":"r","traceId":"t","type":"SPAN","name":"root","startTime":"2026-12-06T00:00:00Z","endTime":"2026-12-06T00:00:01Z"},
+            {"id":"g","traceId":"t","type":"reasoning","name":"think","startTime":"2026-12-06T00:00:00Z","endTime":"2026-12-06T00:00:01Z","parentObservationId":"r","input":"{}","output":"{}"}]}"#;
+        let dir = std::env::temp_dir().join(format!("pistui-kind-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let p = dir.join("k.json");
+        std::fs::write(&p, json).unwrap();
+        let (_, obs, scores) = FileSource::load(&p).unwrap().parts();
+        std::fs::remove_dir_all(&dir).ok();
+        let (tree, _) = parser::build_tree(&obs, &scores);
+        let rv = build(&tree);
+        assert!(rv.visible().any(|s| s.name == "think (REASONING)"));
     }
 
     #[test]

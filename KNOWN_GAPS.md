@@ -32,8 +32,6 @@ delete one because it is inconvenient. Last updated 2026-12-06.
 - **`toolCalls` / `toolCallNames`** appear in the page's JSON download but not
   in the API capture. Which field group returns them is unknown, so tool calls
   are read from the model's output text.
-- **Unknown step kinds lose their name.** Kinds outside the known ten read as
-  `UNKNOWN`.
 
 ## The run view
 
