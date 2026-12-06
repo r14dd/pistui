@@ -43,7 +43,6 @@ delete one because it is inconvenient. Last updated 2026-12-06.
   trace that long. On the legacy API `get` warns at 5,000 although it reads all.
 - **`ls --errors` needs the current API.** On the legacy API it refuses, since
   that API does not say which traces failed.
-- **`get --json` ignores `--errors`.**
 - **An empty tool marker still shows** when an agent sends no payloads at all
   (ADK without content): nothing distinguishes it from a real tool call.
 - **Step rows are cut at the pane edge with no marker.** The full text is in

@@ -188,3 +188,15 @@ fn default_output_is_a_small_fraction_of_the_raw_rows() {
         assert!(shown * 20 <= raw, "{name}: {shown} of {raw}");
     }
 }
+
+#[test]
+fn get_json_errors_keeps_only_the_failure_and_its_ancestors() {
+    let file = fixture("tool_error.json");
+    let all = pistui(&["get", "--file", &file, "--json"]);
+    let all: serde_json::Value = serde_json::from_str(&stdout(&all)).unwrap();
+    let out = pistui(&["get", "--file", &file, "--json", "--errors"]);
+    let v: serde_json::Value = serde_json::from_str(&stdout(&out)).unwrap();
+    let steps = v["steps"].as_array().unwrap();
+    assert!(!steps.is_empty() && steps.len() < all["steps"].as_array().unwrap().len());
+    assert!(steps.iter().any(|s| s["health"] == "failed"));
+}

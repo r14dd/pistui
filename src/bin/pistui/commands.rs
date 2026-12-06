@@ -135,11 +135,13 @@ fn json_run(
     rv: &RunView,
     opts: &RenderOpts,
 ) -> serde_json::Value {
+    let keep = opts.errors_only.then(|| runview::error_context(rv));
     let steps: Vec<_> = rv
         .steps
         .iter()
-        .filter(|s| opts.tree || s.shown())
-        .map(|s| {
+        .enumerate()
+        .filter(|(i, s)| (opts.tree || s.shown()) && keep.as_ref().is_none_or(|k| k[*i]))
+        .map(|(_, s)| {
             let mut step = json!({
                 "n": s.n,
                 "kind": s.kind,

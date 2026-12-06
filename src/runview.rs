@@ -561,7 +561,7 @@ pub fn header(trace: &Trace, stats: &TraceStats, rv: &RunView) -> String {
 
 /// Steps worth keeping when only errors matter: failed steps, whatever sits
 /// inside them, and every ancestor of one.
-fn error_context(rv: &RunView) -> Vec<bool> {
+pub fn error_context(rv: &RunView) -> Vec<bool> {
     let n = rv.steps.len();
     let mut keep = vec![false; n];
     for i in 0..n {
