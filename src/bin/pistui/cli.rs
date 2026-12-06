@@ -29,11 +29,21 @@ pub struct Conn {
     pub base_url: Option<String>,
 
     /// Langfuse public key
-    #[arg(long, env = "LANGFUSE_PUBLIC_KEY", global = true)]
+    #[arg(
+        long,
+        env = "LANGFUSE_PUBLIC_KEY",
+        global = true,
+        hide_env_values = true
+    )]
     pub public_key: Option<String>,
 
     /// Langfuse secret key
-    #[arg(long, env = "LANGFUSE_SECRET_KEY", global = true)]
+    #[arg(
+        long,
+        env = "LANGFUSE_SECRET_KEY",
+        global = true,
+        hide_env_values = true
+    )]
     pub secret_key: Option<String>,
 
     /// Read one trace from a JSON file instead of a server (a trace saved with

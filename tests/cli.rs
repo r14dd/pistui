@@ -256,3 +256,23 @@ fn langfuse_base_url_works_as_the_host() {
         String::from_utf8_lossy(&out.stderr)
     );
 }
+
+#[test]
+fn help_never_prints_credentials_from_the_environment() {
+    for args in [
+        &["get", "--help"][..],
+        &["ls", "--help"],
+        &["--help"],
+        &["web", "--help"],
+    ] {
+        let out = Command::new(env!("CARGO_BIN_EXE_pistui"))
+            .args(args)
+            .env("LANGFUSE_HOST", "http://example.invalid")
+            .env("LANGFUSE_PUBLIC_KEY", "pk-lf-SENTINEL-public")
+            .env("LANGFUSE_SECRET_KEY", "sk-lf-SENTINEL-secret")
+            .output()
+            .unwrap();
+        let text = String::from_utf8_lossy(&out.stdout);
+        assert!(!text.contains("SENTINEL"), "{args:?} leaked a key:\n{text}");
+    }
+}
