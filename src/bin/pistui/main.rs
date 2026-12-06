@@ -11,16 +11,40 @@ use tokio::net::TcpListener;
 async fn main() -> Result<()> {
     let args = cli::Args::parse();
 
-    eprintln!(
-        "connecting to {} (key: {}…)",
-        args.host,
-        &args.public_key[..args.public_key.len().min(8)]
-    );
+    let (source, langfuse_host) = match &args.file {
+        Some(path) => {
+            let file = pistui::source::FileSource::load(path)
+                .with_context(|| format!("cannot use {}", path.display()))?;
+            eprintln!("reading {}", path.display());
+            (pistui::source::Source::File(Box::new(file)), None)
+        }
+        None => {
+            let (Some(host), Some(public_key), Some(secret_key)) =
+                (&args.host, &args.public_key, &args.secret_key)
+            else {
+                anyhow::bail!(
+                    "set LANGFUSE_HOST, LANGFUSE_PUBLIC_KEY and LANGFUSE_SECRET_KEY \
+                     (or the matching flags), or pass --file <trace.json>"
+                );
+            };
+            eprintln!(
+                "connecting to {host} (key: {}…)",
+                &public_key[..public_key.len().min(8)]
+            );
+            let client = pistui::langfuse::Client::new(host, public_key, secret_key)
+                .context("failed to build Langfuse client")?;
+            let choice = match args.api {
+                cli::Api::Auto => pistui::source::ApiChoice::Auto,
+                cli::Api::Legacy => pistui::source::ApiChoice::Fixed(pistui::source::Api::Legacy),
+                cli::Api::V2 => pistui::source::ApiChoice::Fixed(pistui::source::Api::V2),
+            };
+            let (source, note) = pistui::source::detect(client, choice).await;
+            eprintln!("using the {note}");
+            (source, Some(host.clone()))
+        }
+    };
 
-    let client = pistui::langfuse::Client::new(&args.host, &args.public_key, &args.secret_key)
-        .context("failed to build Langfuse client")?;
-
-    let cache = Arc::new(pistui::cache::TraceCache::new(client));
+    let cache = Arc::new(pistui::cache::TraceCache::with_source(source));
 
     match cache.warm().await {
         Ok(()) => eprintln!("loaded {} traces", cache.traces().await.len()),
@@ -32,7 +56,7 @@ async fn main() -> Result<()> {
     let state = std::sync::Arc::new(pistui::server::AppState {
         cache,
         env_explain,
-        langfuse_host: Some(args.host.clone()),
+        langfuse_host,
         focus_trace: args.trace.clone(),
     });
     let app = server::router_with_state(state);

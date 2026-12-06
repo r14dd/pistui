@@ -1,0 +1,45 @@
+{
+ "data": [
+  {
+   "id": "78b7c915-7ffd-4789-bcd7-107cb6564a2f",
+   "projectId": "REDACTED",
+   "name": "resolved",
+   "source": "API",
+   "timestamp": "2026-12-06T07:33:05.250Z",
+   "environment": "default",
+   "createdAt": "2026-12-06T07:33:06.000Z",
+   "updatedAt": "2026-12-06T07:33:05.334Z",
+   "comment": null,
+   "configId": null,
+   "metadata": {},
+   "subject": {
+    "kind": "trace",
+    "id": "db9902e7bdee67af4dd47931c0601f67"
+   },
+   "dataType": "BOOLEAN",
+   "value": false
+  },
+  {
+   "id": "44f37a28-9b91-4cf9-86eb-aa371267cb9a",
+   "projectId": "REDACTED",
+   "name": "helpfulness",
+   "source": "API",
+   "timestamp": "2026-12-06T07:33:05.250Z",
+   "environment": "default",
+   "createdAt": "2026-12-06T07:33:06.000Z",
+   "updatedAt": "2026-12-06T07:33:05.323Z",
+   "comment": "refund denied, user not told next step",
+   "configId": null,
+   "metadata": {},
+   "subject": {
+    "kind": "trace",
+    "id": "db9902e7bdee67af4dd47931c0601f67"
+   },
+   "dataType": "NUMERIC",
+   "value": 0.4
+  }
+ ],
+ "meta": {
+  "limit": 100
+ }
+}

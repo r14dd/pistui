@@ -46,6 +46,8 @@ pistui --host https://cloud.langfuse.com --public-key pk-... --secret-key sk-...
 | `--secret-key` | `LANGFUSE_SECRET_KEY` | Langfuse secret key |
 | `--port` | | Local port (default: auto) |
 | `--no-open` | | Don't open the browser |
+| `--api` | | `auto` (default), `legacy` or `v2`. `auto` reads the server's version: Langfuse before 4.59 uses the old read API (`/traces`), 4.59 and later and Langfuse Cloud use the current one (`/v2/observations`) |
+| `--file` | | Read one trace from a JSON file ("download JSON" on the Langfuse page) instead of a server |
 
 ## Features
 

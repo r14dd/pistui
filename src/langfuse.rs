@@ -5,8 +5,8 @@ use std::time::Duration;
 use crate::model::{Error, Observation, Result, Score, Trace};
 
 pub struct Client {
-    http: reqwest::Client,
-    base_url: String,
+    pub(crate) http: reqwest::Client,
+    pub(crate) base_url: String,
     max_retries: u32,
     base_delay: Duration,
 }
@@ -139,7 +139,7 @@ impl Client {
         Ok(all)
     }
 
-    async fn send_retrying<F>(&self, build: F) -> Result<reqwest::Response>
+    pub(crate) async fn send_retrying<F>(&self, build: F) -> Result<reqwest::Response>
     where
         F: Fn() -> reqwest::RequestBuilder,
     {

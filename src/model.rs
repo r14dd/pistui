@@ -1,21 +1,42 @@
 use serde::{Deserialize, Serialize};
 use std::fmt;
 
+/// Observation kinds Langfuse reports. Newer servers and OpenTelemetry sources
+/// send more kinds than the original three; any kind not listed here is read
+/// as `Unknown` and never fails the parse.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
 pub enum SpanKind {
     Span,
     Generation,
     Event,
+    Agent,
+    Tool,
+    Chain,
+    Retriever,
+    Embedding,
+    Evaluator,
+    Guardrail,
+    #[serde(other)]
+    Unknown,
 }
 
 impl fmt::Display for SpanKind {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::Span => write!(f, "SPAN"),
-            Self::Generation => write!(f, "GENERATION"),
-            Self::Event => write!(f, "EVENT"),
-        }
+        let s = match self {
+            Self::Span => "SPAN",
+            Self::Generation => "GENERATION",
+            Self::Event => "EVENT",
+            Self::Agent => "AGENT",
+            Self::Tool => "TOOL",
+            Self::Chain => "CHAIN",
+            Self::Retriever => "RETRIEVER",
+            Self::Embedding => "EMBEDDING",
+            Self::Evaluator => "EVALUATOR",
+            Self::Guardrail => "GUARDRAIL",
+            Self::Unknown => "UNKNOWN",
+        };
+        f.write_str(s)
     }
 }
 
@@ -215,8 +236,27 @@ mod tests {
     }
 
     #[test]
+    fn span_kind_reads_newer_kinds_and_never_fails_on_unknown_ones() {
+        for (text, kind) in [
+            ("AGENT", SpanKind::Agent),
+            ("TOOL", SpanKind::Tool),
+            ("CHAIN", SpanKind::Chain),
+            ("RETRIEVER", SpanKind::Retriever),
+            ("SOMETHING_NEW", SpanKind::Unknown),
+        ] {
+            let json = format!("\"{text}\"");
+            assert_eq!(serde_json::from_str::<SpanKind>(&json).unwrap(), kind);
+        }
+    }
+
+    #[test]
     fn span_kind_roundtrips_through_json() {
-        for kind in [SpanKind::Span, SpanKind::Generation, SpanKind::Event] {
+        for kind in [
+            SpanKind::Span,
+            SpanKind::Generation,
+            SpanKind::Event,
+            SpanKind::Tool,
+        ] {
             let json = serde_json::to_string(&kind).unwrap();
             let back: SpanKind = serde_json::from_str(&json).unwrap();
             assert_eq!(kind, back);

@@ -5,6 +5,7 @@ use tokio::sync::RwLock;
 use crate::langfuse;
 use crate::model::{Result, Score, SpanNode, Trace, TraceStats};
 use crate::parser;
+use crate::source::Source;
 
 const MAX_OBSERVATIONS: usize = 2000;
 const MAX_DETAIL_ENTRIES: usize = 200;
@@ -24,19 +25,29 @@ struct CachedDetail {
 }
 
 pub struct TraceCache {
-    client: langfuse::Client,
+    source: Source,
     state: RwLock<CacheState>,
     max_details: usize,
 }
 
 impl TraceCache {
+    /// A cache over the legacy read API.
     pub fn new(client: langfuse::Client) -> Self {
-        Self::with_max_details(client, MAX_DETAIL_ENTRIES)
+        Self::with_source(Source::Legacy(client))
     }
 
+    pub fn with_source(source: Source) -> Self {
+        Self::with_source_and_max_details(source, MAX_DETAIL_ENTRIES)
+    }
+
+    #[cfg(test)]
     fn with_max_details(client: langfuse::Client, max_details: usize) -> Self {
+        Self::with_source_and_max_details(Source::Legacy(client), max_details)
+    }
+
+    fn with_source_and_max_details(source: Source, max_details: usize) -> Self {
         Self {
-            client,
+            source,
             state: RwLock::new(CacheState {
                 traces: Vec::new(),
                 details: HashMap::new(),
@@ -47,17 +58,7 @@ impl TraceCache {
     }
 
     pub async fn warm(&self) -> Result<()> {
-        let mut all = Vec::new();
-        let mut page = 1u32;
-        loop {
-            let batch = self.client.list_traces(100, page).await?;
-            let count = batch.len();
-            all.extend(batch);
-            if count < 100 {
-                break;
-            }
-            page += 1;
-        }
+        let all = self.source.list_traces().await?;
         let mut state = self.state.write().await;
         state.traces = all;
         state.details.clear();
@@ -81,11 +82,7 @@ impl TraceCache {
             }
         }
 
-        let trace = self.client.get_trace(trace_id).await?;
-        let (mut observations, scores) = tokio::try_join!(
-            self.client.get_observations(trace_id),
-            self.client.get_scores(trace_id),
-        )?;
+        let (trace, mut observations, scores) = self.source.trace_detail(trace_id).await?;
 
         let truncated = observations.len() > MAX_OBSERVATIONS;
         if truncated {

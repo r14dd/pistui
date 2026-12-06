@@ -483,7 +483,15 @@ main {
   letter-spacing: 0.04em;
 }
 
-.kind-badge.span {
+.kind-badge.span,
+.kind-badge.agent,
+.kind-badge.tool,
+.kind-badge.chain,
+.kind-badge.retriever,
+.kind-badge.embedding,
+.kind-badge.evaluator,
+.kind-badge.guardrail,
+.kind-badge.unknown {
   background: rgba(76, 154, 255, 0.15);
   color: var(--kind-span);
   box-shadow: 0 0 8px rgba(76, 154, 255, 0.08);
@@ -559,12 +567,28 @@ main {
   opacity: 1;
 }
 
-.waterfall-bar.span {
+.waterfall-bar.span,
+.waterfall-bar.agent,
+.waterfall-bar.tool,
+.waterfall-bar.chain,
+.waterfall-bar.retriever,
+.waterfall-bar.embedding,
+.waterfall-bar.evaluator,
+.waterfall-bar.guardrail,
+.waterfall-bar.unknown {
   background: linear-gradient(135deg, var(--kind-span), #3878cc);
   box-shadow: 0 0 6px rgba(76, 154, 255, 0.15);
 }
 
-.waterfall-bar.span:hover {
+.waterfall-bar.span:hover,
+.waterfall-bar.agent:hover,
+.waterfall-bar.tool:hover,
+.waterfall-bar.chain:hover,
+.waterfall-bar.retriever:hover,
+.waterfall-bar.embedding:hover,
+.waterfall-bar.evaluator:hover,
+.waterfall-bar.guardrail:hover,
+.waterfall-bar.unknown:hover {
   box-shadow: 0 0 12px rgba(76, 154, 255, 0.4);
 }
 

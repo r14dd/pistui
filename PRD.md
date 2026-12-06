@@ -221,7 +221,7 @@ traces. Rough sizes in days of focused work are a guide only.
 Code in `examples/agents/`, fixtures in `tests/fixtures/` (synthetic, project
 id and public key redacted). Results are in section 9a.
 
-**M1: Sources (2 to 3 days).**
+**M1: Sources. Done 2026-12-06 (branch `m1-sources`).**
 The seam, the new-endpoint client beside the old one, version detection, and
 file loading. Done when `pistui web` shows a trace from the Cloud project and
 the old-endpoint tests still pass.

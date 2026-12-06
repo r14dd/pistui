@@ -152,9 +152,10 @@ fn compute_stats(roots: &[SpanNode], observations: &[Observation]) -> TraceStats
 
     for obs in observations {
         match obs.kind {
-            SpanKind::Span => stats.span_count += 1,
             SpanKind::Generation => stats.generation_count += 1,
             SpanKind::Event => stats.event_count += 1,
+            // every other kind is a step with its own duration, like a span
+            _ => stats.span_count += 1,
         }
         if is_error(obs) {
             stats.error_count += 1;

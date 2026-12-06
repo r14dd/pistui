@@ -50,7 +50,7 @@ serde_json = "1"
 base64 = "0.22"
 
 # Timestamps
-chrono = { version = "0.4", default-features = false, features = ["serde"] }
+chrono = { version = "0.4", default-features = false, features = ["serde", "clock"] }
 
 # Errors
 anyhow = "1"
