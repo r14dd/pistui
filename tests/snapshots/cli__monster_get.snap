@@ -18,7 +18,7 @@ session monster-session  user user-monster  tags synthetic,monster
 11  TOOL   [worker_1]  fetch_shard  {"shard":1,"page":1} -> {"rows":[{"id":0,"blob":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"… (+3.0 kB)  900ms
 12  MODEL  [worker_1]  gpt-4.1  "shard 1 done — résumé ✓"  2.5s  2771/207
 13  MODEL  [worker_2]  gpt-4.1  calls fetch_shard  1.5s  6774/49
-14  TOOL   [worker_2]  fetch_shard  {"shard":2,"note":"\u001b[2J\u001b[Hpwned\u001b]0;owned title\u0007\u0007 ‮evil‬ 😀 日本語テキスト \u0000\u0001 AAAAAA… (+315 B)  300ms
+14  TOOL   [worker_2]  fetch_shard  {"shard":2,"note":"\u001b[2J\u001b[Hpwned\u001b]0;owned title\u0007\u0007 �evil� 😀 日本語テキスト \u0000\u0001 AAAAAA… (+315 B)  300ms
 15  MODEL  [worker_2]  gpt-4.1  "shard 2 done"  2.5s  6156/129
 16  MODEL  [worker_3]  claude-sonnet-5-5  calls fetch_shard  1.5s  2307/64
 17  TOOL   [worker_3]  fetch_shard  {"shard":3} -> 007  300ms

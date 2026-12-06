@@ -512,7 +512,9 @@ fn fmt_size(bytes: usize) -> String {
 pub fn clean(s: &str) -> String {
     s.chars()
         .map(|c| {
-            if c.is_control() && c != '\n' && c != '\t' {
+            // control codes, and the bidi overrides that make text read as something else
+            let bidi = matches!(c, '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}');
+            if (c.is_control() && c != '\n' && c != '\t') || bidi {
                 '\u{fffd}'
             } else {
                 c
@@ -1142,5 +1144,15 @@ mod tests {
             let (_, _, rv) = load(f);
             assert!(rv.visible().all(|s| s.lane.is_none()), "{f}");
         }
+    }
+
+    #[test]
+    fn clean_replaces_control_codes_and_bidi_overrides() {
+        assert_eq!(
+            clean("a\u{1b}[2Jb\u{7}\u{9b}c"),
+            "a\u{fffd}[2Jb\u{fffd}\u{fffd}c"
+        );
+        assert_eq!(clean("x\u{202e}evil\u{202c}"), "x\u{fffd}evil\u{fffd}");
+        assert_eq!(clean("ok\n\t日本語 😀"), "ok\n\t日本語 😀");
     }
 }
