@@ -4,6 +4,27 @@ Things that are missing, unverified or knowingly rough. Each line says what is
 affected and what would close it. Remove a line when it is closed; do not
 delete one because it is inconvenient. Last updated 2026-12-06.
 
+## Found by the monster trace (2026-12-06)
+
+A synthetic multi-agent trace (40 to 600 workers, retries, parallel tools,
+malformed rows, hostile bytes; generator `gen_monster.py`). Remove each line
+when its fix is committed with a test.
+
+- **A cut drops the end of the run.** Past the row limit the tail is lost, and a
+  run usually fails at its end. Fix: keep head and tail inside the same limit.
+- **Recovered errors count as failures.** A 429 that was retried and succeeded
+  adds to the error count, to `--errors`, and can be the `next:` target.
+- **The flat view does not say which agent a step belongs to** when a run has
+  many workers or sub-agents.
+- **`get` output has no size budget.** 5,000 rows print about 2,200 lines.
+- **The terminal UI is slow on a 2,000-row view:** about 1.4 s per key and 4.5 s
+  to first view on the 34 MB trace. Measured on a debug build only.
+- **A step whose parent is missing** is listed at the end, out of time order.
+- **An empty output prints a dangling `->`.**
+- **A model call for a tool that never ran** is not flagged.
+- **Bidi override characters (U+202E) and C1 controls** may reach the terminal
+  raw; ESC, BEL and NUL are escaped. The TUI stream was not re-checked.
+
 ## Unverified against a real server
 
 - **Langfuse 3.x (the bank).** The legacy read path is covered only by mocked
