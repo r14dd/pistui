@@ -166,7 +166,44 @@ fn clip_line(line: Line<'static>, width: usize) -> Line<'static> {
     Line::from(spans)
 }
 
-fn step_line(app: &App, s: &Step, tree: bool) -> Line<'static> {
+/// Where a trace starts and how long it runs, in milliseconds, for timing bars.
+fn timeline(steps: &[Step]) -> Option<(f64, f64)> {
+    let ms = |t: &str| {
+        chrono::DateTime::parse_from_rfc3339(t)
+            .ok()
+            .map(|d| d.timestamp_micros() as f64 / 1000.0)
+    };
+    let mut t0 = f64::MAX;
+    let mut t1 = f64::MIN;
+    for s in steps {
+        let start = ms(&s.start_time)?;
+        t0 = t0.min(start);
+        t1 = t1.max(start + s.duration_ms.unwrap_or(0.0));
+    }
+    (t1 > t0).then_some((t0, t1 - t0))
+}
+
+const BAR_WIDTH: usize = 16;
+
+/// A step's place in the run: blanks up to its start, blocks for its length.
+fn bar_text(s: &Step, (t0, total): (f64, f64)) -> String {
+    let start = chrono::DateTime::parse_from_rfc3339(&s.start_time)
+        .map(|d| d.timestamp_micros() as f64 / 1000.0)
+        .unwrap_or(t0);
+    let w = BAR_WIDTH as f64;
+    let from = (((start - t0) / total) * w).floor().clamp(0.0, w - 1.0) as usize;
+    let len = ((s.duration_ms.unwrap_or(0.0) / total) * w)
+        .ceil()
+        .clamp(1.0, w - from as f64) as usize;
+    format!(
+        "{}{}{}",
+        " ".repeat(from),
+        "█".repeat(len),
+        " ".repeat(BAR_WIDTH - from - len)
+    )
+}
+
+fn step_line(app: &App, s: &Step, tree: bool, bars: Option<(f64, f64)>) -> Line<'static> {
     let n = match s.n {
         Some(n) => format!("{n:>2} "),
         None => " - ".into(),
@@ -180,12 +217,19 @@ fn step_line(app: &App, s: &Step, tree: bool) -> Line<'static> {
         StepKind::Model => s.model.as_deref().unwrap_or(&s.name),
         _ => &s.name,
     };
-    let mut spans = vec![
-        Span::styled(n, dim()),
+    let mut spans = vec![Span::styled(n, dim())];
+    // the bar sits in a fixed column so the rows line up as a waterfall
+    if let Some(tl) = bars {
+        spans.push(Span::styled(
+            format!("{} ", bar_text(s, tl)),
+            health_style(app, s.health),
+        ));
+    }
+    spans.extend([
         Span::raw(indent),
         Span::styled(format!("{:<5} ", s.kind.label()), kind_style(app, s.kind)),
         Span::styled(label.to_string(), health_style(app, s.health)),
-    ];
+    ]);
     let status = runview::status_text(s);
     if !status.is_empty() {
         spans.push(Span::styled(
@@ -254,11 +298,15 @@ fn draw_steps(f: &mut Frame, area: Rect, app: &mut App) {
         return;
     }
     let steps = app.displayed_steps();
+    let bars = app
+        .bars
+        .then(|| app.detail.as_ref().and_then(|d| timeline(&d.rv.steps)))
+        .flatten();
     let items: Vec<ListItem> = steps
         .iter()
         .map(|s| {
             ListItem::new(clip_line(
-                step_line(app, s, tree),
+                step_line(app, s, tree, bars),
                 area.width.saturating_sub(2) as usize,
             ))
         })
@@ -392,6 +440,7 @@ fn draw_help(f: &mut Frame, area: Rect) {
         ("Enter", "open the selected trace"),
         ("g G", "first, last"),
         ("t", "run view / full tree"),
+        ("b", "timing bars on or off"),
         ("e E", "next, previous error"),
         ("n p", "next, previous turn of the same session"),
         ("d u", "scroll the step's payloads"),

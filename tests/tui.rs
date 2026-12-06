@@ -264,3 +264,13 @@ fn reload_refetches_the_open_trace_and_keeps_the_step() {
     app.update(Msg::Detail("a".into(), Box::new(Ok(d))));
     assert_eq!(app.selected_step().unwrap().n, step);
 }
+
+#[test]
+fn b_shows_timing_bars_on_the_step_rows() {
+    let mut app = app_with(vec![trace("a", None, "2026-12-06T04:00:00Z")], "tool_error");
+    assert!(!screen(&mut app, 120, 30).contains('█'));
+    app.update(key('b'));
+    assert!(screen(&mut app, 120, 30).contains('█'));
+    app.update(key('b'));
+    assert!(!screen(&mut app, 120, 30).contains('█'));
+}

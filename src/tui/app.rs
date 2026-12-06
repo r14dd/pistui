@@ -67,6 +67,8 @@ pub struct App {
     pub status: Option<String>,
     pub error: Option<String>,
     pub help: bool,
+    /// Timing bars on the step rows (`b`).
+    pub bars: bool,
     pub dirty: bool,
     pub color: bool,
 }
@@ -89,6 +91,7 @@ impl App {
             status: None,
             error: None,
             help: false,
+            bars: false,
             dirty: true,
             color,
         }
@@ -308,6 +311,7 @@ impl App {
                 self.scroll = 0;
                 self.select_first_step();
             }
+            KeyCode::Char('b') => self.bars = !self.bars,
             KeyCode::Char('e') => self.jump_to_error(true),
             KeyCode::Char('E') => self.jump_to_error(false),
             KeyCode::Char('n') => return self.turn(1),

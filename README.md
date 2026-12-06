@@ -86,6 +86,7 @@ In the terminal UI press `?` for the keys. Colour carries meaning only (red fail
 | `Enter` | Open the selected trace |
 | `g` / `G` | First / last |
 | `t` | Run view / full tree |
+| `b` | Timing bars on / off |
 | `e` / `E` | Next / previous error |
 | `n` / `p` | Next / previous turn of the same session |
 | `d` / `u` | Scroll the step's payloads |
