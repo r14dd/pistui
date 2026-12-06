@@ -149,12 +149,13 @@ Run `pistui` in a real terminal (in a pipe it prints the help instead). Three pa
 
 For a security review:
 
-- **One host.** pistui talks only to the Langfuse server you point it at, with read-only `GET` requests. It never writes to Langfuse.
+- **The Langfuse host.** pistui reads from the Langfuse server you point it at, with read-only `GET` requests. It never writes to Langfuse.
+- **A second host, only through Explain.** The browser UI's optional "Explain" button makes one `POST` per click, sending the trace to an OpenAI-compatible model endpoint. It is off unless the server was started with `LLM_API_KEY` (a key set for other tools, such as `OPENAI_API_KEY`, does not turn it on), or the click itself carries a key or an endpoint typed into the page. The endpoint is `LLM_BASE_URL` (default `https://api.openai.com/v1`), unless the page names its own, which replaces it for that click. `get`, `ls` and the terminal UI never call a model.
 - **No telemetry and no update check.**
-- **Nothing is written to disk.** The trace cache is in memory. The one thing that leaves the process is `y` in the terminal UI, which hands text to your system clipboard tool (`pbcopy`, `wl-copy`, `xclip` or `xsel`), or to the terminal's own clipboard escape (OSC 52) when none is found.
-- **Credentials.** The secret key is used for the request header only and is never printed. The public key's first 8 characters appear once on stderr when connecting. Keys never appear in `--help`.
+- **Nothing is written to disk.** The trace cache is in memory. Data leaves the process in three ways: requests to Langfuse, the Explain request above, and `y` in the terminal UI, which hands text to your system clipboard tool (`pbcopy`, `wl-copy`, `xclip` or `xsel`), or to the terminal's own clipboard escape (OSC 52) when none is found.
+- **Credentials.** The secret key is used for the request header only and is never printed. `pistui web` prints the first 8 characters of the public key once on stderr when it connects; `get`, `ls` and the terminal UI print nothing. Keys never appear in `--help`.
 - **Payloads are not redacted.** `--full` and `--step` print what the agent recorded, which may hold personal or secret data. Treat the output as sensitive.
-- **The browser UI** (`pistui web`) listens on `127.0.0.1` only and rejects requests whose `Host` header is not local. Its optional "Explain" button sends a trace to a language model, and is off unless you set `LLM_API_KEY` (a key set for other tools, such as `OPENAI_API_KEY`, does not turn it on) or type a key into the page. It then calls only the endpoint in `LLM_BASE_URL` (default `https://api.openai.com/v1`). The commands and the terminal UI never call a model.
+- **The browser UI** (`pistui web`) listens on `127.0.0.1` only. It rejects any request whose `Host` header is present and is not `127.0.0.1`, `::1` or `localhost`, which stops a web page on another domain from reaching it through DNS rebinding. A request with no `Host` header is served.
 
 ## Features
 
