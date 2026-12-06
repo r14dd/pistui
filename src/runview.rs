@@ -248,7 +248,10 @@ pub fn unwrap_tool_result(v: &Value) -> Value {
             || o.get("type").and_then(Value::as_str) == Some("tool")
             || o.get("role").and_then(Value::as_str) == Some("tool");
         if looks_like_message {
-            return serde_json::from_str(content).unwrap_or_else(|_| v_string(content));
+            return match serde_json::from_str::<Value>(content) {
+                Ok(parsed @ (Value::Object(_) | Value::Array(_))) => parsed,
+                _ => v_string(content),
+            };
         }
     }
     v.clone()
@@ -890,6 +893,17 @@ mod tests {
         assert_eq!(step.health, Health::Warn);
         assert_eq!(status_text(step), "WARN retried twice");
         assert_eq!(rv.origins, 0);
+    }
+
+    #[test]
+    fn a_plain_text_tool_result_stays_text() {
+        let msg = |c: &str| serde_json::json!({"content": c, "type": "tool", "tool_call_id": "c"});
+        assert_eq!(unwrap_tool_result(&msg("007")), serde_json::json!("007"));
+        assert_eq!(unwrap_tool_result(&msg("null")), serde_json::json!("null"));
+        assert_eq!(
+            unwrap_tool_result(&msg(r#"{"a":1}"#)),
+            serde_json::json!({"a": 1})
+        );
     }
 
     #[test]

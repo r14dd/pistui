@@ -162,10 +162,18 @@ impl App {
                 self.traces = traces;
                 let visible = self.visible_traces();
                 // a reload keeps the trace you were on, if it is still listed
-                let at = keep
-                    .and_then(|id| visible.iter().position(|t| t.id == id))
-                    .or(if visible.is_empty() { None } else { Some(0) });
+                let kept = keep.and_then(|id| visible.iter().position(|t| t.id == id));
+                let at = kept.or(if visible.is_empty() { None } else { Some(0) });
                 self.list_state.select(at);
+                // the cache was cleared: fetch the open trace again, it may have grown
+                if kept.is_some() && self.detail_is_for_selection() {
+                    let id = self
+                        .selected_trace()
+                        .map(|t| t.id.clone())
+                        .unwrap_or_default();
+                    self.loading = Some(id.clone());
+                    return vec![Effect::Load(id)];
+                }
                 self.after_selection_change(true)
             }
             Msg::List(Err(e)) => {
@@ -182,12 +190,20 @@ impl App {
                 if self.selected_trace().map(|t| t.id.as_str()) != Some(id.as_str()) {
                     return Vec::new();
                 }
+                let same = self.detail.as_ref().is_some_and(|d| d.trace.id == id);
                 match *result {
                     Ok(detail) => {
                         self.error = None;
                         self.detail = Some(detail);
-                        self.scroll = 0;
-                        self.select_first_step();
+                        if same {
+                            // a refresh of the open trace keeps your place
+                            let len = self.displayed_steps().len();
+                            let at = self.steps_state.selected().filter(|_| len > 0);
+                            self.steps_state.select(at.map(|i| i.min(len - 1)));
+                        } else {
+                            self.scroll = 0;
+                            self.select_first_step();
+                        }
                     }
                     Err(e) => {
                         self.detail = None;

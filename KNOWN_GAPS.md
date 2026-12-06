@@ -49,6 +49,14 @@ delete one because it is inconvenient. Last updated 2026-12-06.
   the step pane on the right, but nothing on the row says it was cut.
 - **Trace names over 48 columns are still cut** in the trace list (the list
   grows with the terminal up to that width).
+- **`get --errors` also keeps WARNING steps**, while `ls --errors` means ERROR
+  level only. Decide whether `--errors` should include warnings, then document it.
+- **The browser UI does not style WARNING steps** (`static/tree.js` knows only
+  `error`), so they look healthy there.
+- **The CUT line's count** is the sum of the span, generation and event counters,
+  which can differ from the rows read; the test for it uses a hand-set flag.
+- **`summary` and the browser UI** still read a tool's message wrapper; only the
+  step pane, `get --step` and `get --json --full` unwrap it.
 - **Colour:** `get` prints plain text; the terminal UI colours by meaning only.
 
 ## Not measured

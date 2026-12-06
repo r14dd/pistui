@@ -246,3 +246,21 @@ fn reload_keeps_the_selected_trace() {
     app.update(Msg::List(Ok(fresh)));
     assert_eq!(app.selected_trace().unwrap().id, "b");
 }
+
+#[test]
+fn reload_refetches_the_open_trace_and_keeps_the_step() {
+    let mut app = app_with(vec![trace("a", None, "2026-12-06T04:00:00Z")], "tool_error");
+    app.update(key('l'));
+    app.update(key('j'));
+    let step = app.selected_step().unwrap().n;
+    let e = app.update(Msg::List(Ok(vec![trace(
+        "a",
+        None,
+        "2026-12-06T04:00:00Z",
+    )])));
+    assert_eq!(e, vec![Effect::Load("a".into())]);
+    let mut d = load("tool_error");
+    d.trace.id = "a".into();
+    app.update(Msg::Detail("a".into(), Box::new(Ok(d))));
+    assert_eq!(app.selected_step().unwrap().n, step);
+}
