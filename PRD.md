@@ -76,9 +76,10 @@ The rule that produces it is generic, with no framework-specific code:
 - **R6** An error propagates up through every ancestor (LangGraph marks the
   failing model call, its agent step and the root all as ERROR). Show the
   deepest errored step as the origin and the ancestors as "propagated".
-- **R7** A step can fail without being marked: an ADK tool whose error is
-  turned into a result by a callback shows level DEFAULT and an output with an
-  `error` key. Flag outputs with a top-level `error` key as a warning.
+- **R7** A failed step's cause comes from the status message; when that is
+  only a code such as `TOOL_ERROR`, from an `error` key in the step's output.
+  A tool that is not marked failed but whose output is `{"error": ...}` is
+  shown as a warning.
 
 The rule is tested on a LangGraph trace (what the bank produces, and the
 noisiest shape) and at least one non-LangGraph trace. A framework-specific fix
@@ -275,22 +276,12 @@ and pistui's seed script (2 traces). 13 fixtures. Langfuse Cloud 4.94.0.
   variables are set on the agent (`ADK_EXPERIMENTAL_TELEMETRY`,
   `OTEL_SEMCONV_STABILITY_OPT_IN`, `OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT`).
   Without them a tool step has no arguments at all, only a name and
-  `TOOL_ERROR`. With content on, a handled tool error is no longer marked
-  ERROR (R7). Both versions are fixtures. `get` should say when a step has no
-  payload because the agent did not send one.
-
-**The benchmark, on the LangGraph tool-error trace (the failing refund)**
-
-| Path | Size | Commands | Answers "what failed and why" |
-|---|---|---|---|
-| Raw v2 rows, all field groups, compact JSON | 42,581 B | 1 | yes, buried in 14 rows |
-| Official CLI, default fields | 7,874 B | 1 | the failing step and its message, but no arguments, no order, no model text |
-| Official CLI, `--fields core,basic,io,usage` | 28,507 B | 1 (needs the flag) | yes, with payloads, as 14 unordered rows |
-| Hand-written target `get` | 777 B | 1 | yes: the order of steps, the tool arguments, the 403 and the final reply |
-
-The target is about 55 times smaller than the raw rows and 37 times smaller
-than the official CLI with payloads. `tests/fixtures/tool_error.target.txt`
-is the target; M2's first test is to produce it from `tool_error.json`.
+  `TOOL_ERROR`. Both captures mark the failed tool ERROR; with content on, the
+  cause sits in the output (`{"error": ...}`), which `get` reads (R7). Both
+  versions are fixtures. (An earlier draft of this section said content-on
+  traces lose the ERROR mark. That was wrong; the fixtures show ERROR in both.)
+  `get` should say when a step has no payload because the agent did not send
+  one.
 
 **The page's download (`tests/fixtures/page-download.json`, the run-fails trace)**
 - Format: `{"observations": [...], "scores": [...]}`, the same rows, ids and

@@ -33,6 +33,15 @@ delete one because it is inconvenient. Last updated 2026-12-06.
 - **Unknown step kinds lose their name.** Kinds outside the known ten read as
   `UNKNOWN`.
 
+## The run view
+
+- **WARNING-level steps are not flagged.** Only ERROR steps, and tools whose
+  output is `{"error": ...}`, are.
+- **`get --json` ignores `--errors`.**
+- **An empty tool marker still shows** when an agent sends no payloads at all
+  (ADK without content): nothing distinguishes it from a real tool call.
+- **Colour:** `get` prints plain text; the terminal UI colours by meaning only.
+
 ## Not measured
 
 - `lftrace` on the benchmark trace (running it was blocked), and the Langfuse
@@ -42,6 +51,7 @@ delete one because it is inconvenient. Last updated 2026-12-06.
 
 - Publishing plan not carried out: the `pistui` GitHub organization, copyright
   lines, the `authors` field in `Cargo.toml`.
+- README usage is stale since the subcommands (`get`, `ls`, `web`).
 - `launch-options.md` in this repo holds game launch options and is public on
   GitHub.
 - Seven Dependabot pull requests are open, and `CHANGELOG.md` stops at 0.3.0.

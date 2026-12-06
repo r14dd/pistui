@@ -26,7 +26,8 @@ const MAX_LIST_ROWS: usize = 1000;
 pub const LIST_WINDOW_DAYS: i64 = 7;
 
 const TRACE_FIELDS: &str = "core,basic,time,io,metadata,model,usage,prompt,metrics,trace_context";
-const LIST_FIELDS: &str = "core,basic,time,io,usage,metrics,trace_context";
+// no io or usage: a listed trace shows neither its payloads nor its cost
+const LIST_FIELDS: &str = "core,basic,time,metrics,trace_context";
 const SCORE_FIELDS: &str = "core,details,subject";
 const ROOT_FILTER: &str =
     r#"[{"type":"boolean","column":"isRootObservation","operator":"=","value":true}]"#;

@@ -75,6 +75,34 @@ impl Client {
         Ok(paged.data)
     }
 
+    /// Traces newer than `from` (RFC 3339), newest first, at most `max` of them.
+    pub async fn list_traces_since(&self, from: &str, max: usize) -> Result<Vec<Trace>> {
+        let url = format!("{}/api/public/traces", self.base_url);
+        let mut all: Vec<Trace> = Vec::new();
+        let mut page = 1u32;
+        loop {
+            let resp = self
+                .send_retrying(|| {
+                    self.http.get(&url).query(&[
+                        ("limit", "100".to_string()),
+                        ("page", page.to_string()),
+                        ("fromTimestamp", from.to_string()),
+                    ])
+                })
+                .await?;
+            let paged: PagedResponse<Trace> =
+                resp.json().await.map_err(|e| Error::Parse(e.to_string()))?;
+            let count = paged.data.len();
+            all.extend(paged.data);
+            if count < 100 || all.len() >= max {
+                break;
+            }
+            page += 1;
+        }
+        all.truncate(max);
+        Ok(all)
+    }
+
     pub async fn get_trace(&self, trace_id: &str) -> Result<Trace> {
         let mut url = reqwest::Url::parse(&format!("{}/api/public/traces", self.base_url))
             .map_err(|e| Error::Parse(e.to_string()))?;

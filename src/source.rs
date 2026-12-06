@@ -14,6 +14,15 @@ use crate::v2::{self, Row, ScoreRow};
 /// themselves were confirmed only on Langfuse Cloud (4.94.0).
 const V2_FROM: (u32, u32, u32) = (4, 59, 0);
 
+/// Most traces a list holds, on either API.
+pub const LIST_MAX: usize = 1000;
+
+/// Start of the window a trace list covers, as RFC 3339.
+fn list_window_start() -> String {
+    (chrono::Utc::now() - chrono::Duration::days(v2::LIST_WINDOW_DAYS))
+        .to_rfc3339_opts(chrono::SecondsFormat::Millis, true)
+}
+
 pub enum Source {
     /// `/traces`, `/observations`, `/scores`: Langfuse 3.x and earlier.
     Legacy(Client),
@@ -82,20 +91,7 @@ pub async fn detect(client: Client, choice: ApiChoice) -> (Source, String) {
 impl Source {
     pub async fn list_traces(&self) -> Result<Vec<Trace>> {
         match self {
-            Source::Legacy(c) => {
-                let mut all = Vec::new();
-                let mut page = 1u32;
-                loop {
-                    let batch = c.list_traces(100, page).await?;
-                    let count = batch.len();
-                    all.extend(batch);
-                    if count < 100 {
-                        break;
-                    }
-                    page += 1;
-                }
-                Ok(all)
-            }
+            Source::Legacy(c) => c.list_traces_since(&list_window_start(), LIST_MAX).await,
             Source::V2(c) => c.v2_list_traces().await,
             Source::File(f) => Ok(vec![f.trace.clone()]),
         }
@@ -266,6 +262,33 @@ mod tests {
             let missing = src.trace_detail("other").await.unwrap_err();
             assert!(matches!(missing, Error::NotFound(_)), "{name}");
         }
+    }
+
+    #[tokio::test]
+    async fn legacy_list_is_bounded_in_time_and_count() {
+        let server = MockServer::start().await;
+        let page: Vec<serde_json::Value> = (0..100)
+            .map(|i| serde_json::json!({"id": format!("t-{i}"), "timestamp": "2026-12-06T00:00:00Z"}))
+            .collect();
+        Mock::given(method("GET"))
+            .and(path("/api/public/traces"))
+            .and(wiremock::matchers::query_param_contains(
+                "fromTimestamp",
+                "T",
+            ))
+            .respond_with(
+                ResponseTemplate::new(200).set_body_json(serde_json::json!({ "data": page })),
+            )
+            .mount(&server)
+            .await;
+        let src = Source::Legacy(Client::with_base_url(server.uri()));
+        let traces = src.list_traces().await.unwrap();
+        // every page is full, so only the cap stops it
+        assert_eq!(traces.len(), LIST_MAX);
+        assert_eq!(
+            server.received_requests().await.unwrap().len(),
+            LIST_MAX / 100
+        );
     }
 
     #[test]
