@@ -48,6 +48,13 @@ delete one because it is inconvenient. Last updated 2026-12-06.
 - **`get --json` ignores `--errors`.**
 - **An empty tool marker still shows** when an agent sends no payloads at all
   (ADK without content): nothing distinguishes it from a real tool call.
+- **Step rows are cut at the pane edge with no marker.** The full text is in
+  the step pane on the right, but nothing on the row says it was cut.
+- **Trace names over 48 columns are still cut** in the trace list (the list
+  grows with the terminal up to that width).
+- **Model step output is not unwrapped.** Only tool results lose their message
+  wrapper; how model messages (`additional_kwargs`, `response_metadata`) read
+  in the step pane was not checked.
 - **Colour:** `get` prints plain text; the terminal UI colours by meaning only.
 
 ## Not measured

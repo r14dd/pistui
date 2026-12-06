@@ -30,9 +30,11 @@ pub fn draw(f: &mut Frame, app: &mut App) {
     }
     let [main, bar] = Layout::vertical([Constraint::Min(3), Constraint::Length(1)]).areas(area);
 
+    // wide terminals give the trace list room for its names
+    let list_w = (main.width / 5).clamp(32, 48);
     if main.width >= WIDE {
         let [list, steps, detail] = Layout::horizontal([
-            Constraint::Length(32),
+            Constraint::Length(list_w),
             Constraint::Percentage(40),
             Constraint::Fill(1),
         ])
@@ -42,7 +44,7 @@ pub fn draw(f: &mut Frame, app: &mut App) {
         draw_detail(f, detail, app);
     } else if app.focus == Focus::List {
         let [list, steps] =
-            Layout::horizontal([Constraint::Length(32), Constraint::Fill(1)]).areas(main);
+            Layout::horizontal([Constraint::Length(list_w), Constraint::Fill(1)]).areas(main);
         draw_list(f, list, app);
         draw_steps(f, steps, app);
     } else {
