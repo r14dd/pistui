@@ -579,6 +579,29 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn v2_list_has_one_entry_per_trace_newest_first() {
+        let server = MockServer::start().await;
+        let first = fixture("tool_error")["observations"][0].clone();
+        let mut second_root = first.clone(); // a second parentless span, same trace
+        second_root["id"] = "another-root".into();
+        let mut older = fixture("ok")["observations"][0].clone();
+        older["startTime"] = "2020-01-01T00:00:00.000Z".into();
+        Mock::given(method("GET"))
+            .and(path("/api/public/v2/observations"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(
+                serde_json::json!({"data": [older, first, second_root], "meta": {}}),
+            ))
+            .mount(&server)
+            .await;
+        let traces = Client::with_base_url(server.uri())
+            .v2_list_traces()
+            .await
+            .unwrap();
+        assert_eq!(traces.len(), 2, "two roots of one trace list once");
+        assert!(traces[0].timestamp > traces[1].timestamp, "newest first");
+    }
+
+    #[tokio::test]
     async fn v3_scores_maps_subject_and_value() {
         let server = MockServer::start().await;
         Mock::given(method("GET"))

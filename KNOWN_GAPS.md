@@ -24,7 +24,9 @@ delete one because it is inconvenient. Last updated 2026-12-06.
 
 - **Trace list cost is empty** on the current API: a root row does not carry
   its trace's cost. The detail view sums it correctly.
-- **The trace list reaches back 7 days and 1,000 traces.**
+- **The trace list reaches back 7 days and 1,000 traces.** It is sorted newest
+  first after the cut, so it relies on the server returning newest first by
+  default; that was seen on Langfuse Cloud only.
 - **No per-trace error count in the list.** Only the root step's level is
   known there, so a handled tool error does not show as a failure in a list.
 - **`toolCalls` / `toolCallNames`** appear in the page's JSON download but not

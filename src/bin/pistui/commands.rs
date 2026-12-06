@@ -53,7 +53,9 @@ pub async fn connect(conn: &Conn, announce: bool) -> Result<(Source, Option<Stri
 /// Write to stdout. A reader that went away (`| head`) ends the run quietly.
 fn emit(s: &str) {
     use std::io::Write;
-    if std::io::stdout().write_all(s.as_bytes()).is_err() {
+    // nothing a trace holds reaches the terminal as a control sequence
+    let safe = runview::clean(s);
+    if std::io::stdout().write_all(safe.as_bytes()).is_err() {
         std::process::exit(0);
     }
 }
@@ -264,13 +266,13 @@ pub async fn ls(conn: &Conn, a: &Ls) -> Result<()> {
             t.latency
                 .map(|s| runview::fmt_duration(s * 1000.0))
                 .unwrap_or_else(|| "-".into()),
-            runview::clean(t.name.as_deref().unwrap_or("(unnamed)")),
+            runview::clean_line(t.name.as_deref().unwrap_or("(unnamed)")),
         ];
         if let Some(s) = &t.session_id {
-            parts.push(format!("session {}", runview::clean(s)));
+            parts.push(format!("session {}", runview::clean_line(s)));
         }
         if !t.tags.is_empty() {
-            parts.push(format!("tags {}", runview::clean(&t.tags.join(","))));
+            parts.push(format!("tags {}", runview::clean_line(&t.tags.join(","))));
         }
         if t.level.as_deref() == Some("ERROR") {
             parts.push("FAILED".into());

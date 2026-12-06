@@ -135,3 +135,56 @@ fn a_closed_pipe_ends_quietly() {
     let out = child.wait_with_output().unwrap();
     assert!(!String::from_utf8_lossy(&out.stderr).contains("panicked"));
 }
+
+/// tool_error.json with an escape sequence and a newline planted in the places a user controls.
+fn hostile_fixture() -> std::path::PathBuf {
+    let text = std::fs::read_to_string(fixture("tool_error.json")).unwrap();
+    let evil = "\\u001b]0;pwned\\u0007\\nforged row";
+    let text = text
+        .replace("lookup_order", &format!("lookup_order{evil}"))
+        .replace("support-agent", &format!("support-agent{evil}"))
+        .replace("A-1002", &format!("A-1002{evil}"))
+        .replace("tool_error-", &format!("{evil}tool_error-"));
+    let path = std::env::temp_dir().join(format!("pistui-hostile-{}.json", std::process::id()));
+    std::fs::write(&path, text).unwrap();
+    path
+}
+
+#[test]
+fn nothing_a_trace_holds_reaches_the_terminal_as_a_control_sequence() {
+    let path = hostile_fixture();
+    let file = path.to_str().unwrap();
+    for args in [
+        vec!["get", "--file", file],
+        vec!["get", "--file", file, "--full"],
+        vec!["get", "--file", file, "--tree"],
+        vec!["get", "--file", file, "--step", "2"],
+        vec!["ls", "--file", file],
+    ] {
+        let out = pistui(&args);
+        let text = stdout(&out);
+        assert!(!text.is_empty(), "{args:?}");
+        assert!(
+            !text.contains('\u{1b}') && !text.contains('\u{7}'),
+            "{args:?}"
+        );
+    }
+    // a name with a newline cannot forge a second row in `ls`
+    let ls = stdout(&pistui(&["ls", "--file", file]));
+    assert_eq!(ls.lines().count(), 1, "{ls}");
+    std::fs::remove_file(path).ok();
+}
+
+#[test]
+fn default_output_is_a_small_fraction_of_the_raw_rows() {
+    for name in ["tool_error", "run_fails", "big"] {
+        let file = fixture(&format!("{name}.json"));
+        let raw = std::fs::metadata(&file).unwrap().len() as usize;
+        let shown = stdout(&pistui(&["get", "--file", &file])).len();
+        eprintln!(
+            "{name}: raw {raw} B, get {shown} B, 1/{}",
+            raw / shown.max(1)
+        );
+        assert!(shown * 20 <= raw, "{name}: {shown} of {raw}");
+    }
+}

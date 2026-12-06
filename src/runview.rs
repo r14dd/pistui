@@ -218,15 +218,15 @@ fn walk(nodes: &[SpanNode], depth: usize, out: &mut Vec<Step>) {
             id: node.id.clone(),
             kind,
             raw_kind: node.kind,
-            name: clean(&node.name),
-            model: node.model.as_deref().map(clean),
+            name: clean_line(&node.name),
+            model: node.model.as_deref().map(clean_line),
             start_time: node.start_time.clone(),
             duration_ms: node.duration_ms,
             tokens_in: node.tokens_in,
             tokens_out: node.tokens_out,
             cost: node.cost,
             health,
-            message: failure_message(node, health, warn).map(|m| clean(&m)),
+            message: failure_message(node, health, warn).map(|m| clean_line(&m)),
             input: node.input.clone(),
             output: node.output.clone(),
             metadata: node.metadata.clone(),
@@ -388,6 +388,14 @@ pub fn clean(s: &str) -> String {
         .collect()
 }
 
+/// `clean` for text that must stay on one line: names, messages, ids.
+pub fn clean_line(s: &str) -> String {
+    clean(s)
+        .chars()
+        .map(|c| if c == '\n' || c == '\t' { ' ' } else { c })
+        .collect()
+}
+
 pub fn clip(s: &str, max: usize) -> String {
     let flat: String = clean(s).split_whitespace().collect::<Vec<_>>().join(" ");
     // not worth cutting for a few characters
@@ -508,7 +516,7 @@ fn short_time(ts: &str) -> String {
 pub fn header(trace: &Trace, stats: &TraceStats, rv: &RunView) -> String {
     let mut first = vec![
         format!("trace {}", trace.id),
-        clean(trace.name.as_deref().unwrap_or("(unnamed)")),
+        clean_line(trace.name.as_deref().unwrap_or("(unnamed)")),
         short_time(&trace.timestamp),
     ];
     if let Some(ms) = stats
@@ -536,13 +544,13 @@ pub fn header(trace: &Trace, stats: &TraceStats, rv: &RunView) -> String {
     let mut lines = vec![first.join("  ")];
     let mut second = Vec::new();
     if let Some(s) = &trace.session_id {
-        second.push(format!("session {s}"));
+        second.push(format!("session {}", clean_line(s)));
     }
     if let Some(u) = &trace.user_id {
-        second.push(format!("user {u}"));
+        second.push(format!("user {}", clean_line(u)));
     }
     if !trace.tags.is_empty() {
-        second.push(format!("tags {}", trace.tags.join(",")));
+        second.push(format!("tags {}", clean_line(&trace.tags.join(","))));
     }
     if !second.is_empty() {
         lines.push(second.join("  "));
