@@ -796,7 +796,7 @@ pub fn render_text(trace: &Trace, stats: &TraceStats, rv: &RunView, opts: &Rende
     }
     if stats.truncated {
         out.push_str(&format!(
-            "CUT: {} observation{} from the middle of the run {} left out; the start and the end are shown, so counts and cost cover part of it\n",
+            "CUT: {} observation{} from the middle of the run {} left out; the start, the end and the failures among them are shown, so counts and cost cover part of it\n",
             stats.omitted,
             if stats.omitted == 1 { "" } else { "s" },
             if stats.omitted == 1 { "is" } else { "are" }

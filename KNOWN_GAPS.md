@@ -21,8 +21,6 @@ when its fix is committed with a test.
   Langfuse recorded them, though the error count says 0.
 - **The terminal UI and the web UI read every page of a long trace** (up to
   20,000 rows) to show its end, then keep 2,000.
-- **Start order compares timestamps as text.** A trace mixing fractional and
-  whole seconds, or offsets other than `Z`, could be numbered out of order.
 - **`e` skips retried steps; `get --errors` lists them.**
 - **The terminal UI takes about 5 s to its first view of a 34 MB, 5,900-row
   trace**, and `get` about 8 s. A key now answers in about 0.2 s. Debug build
