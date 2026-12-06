@@ -252,6 +252,12 @@ cargo test                    # all tests
 cargo test --lib              # unit tests only
 cargo test --test integration # integration tests
 cargo test --test e2e         # end-to-end tests
+cargo test --test cases       # ~75 synthetic traces, one per situation (needs python3)
+
+# the case corpus by hand: more cases with --big, and every case in the terminal UI
+python3 examples/agents/gen_cases.py /tmp/cases --big
+python3 examples/agents/run_cases.py target/debug/pistui /tmp/cases
+python3 examples/agents/run_tui_cases.py target/debug/pistui /tmp/cases
 
 # lint
 cargo clippy --all-targets

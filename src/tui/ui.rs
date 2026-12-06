@@ -117,7 +117,9 @@ fn draw_list(f: &mut Frame, area: Rect, app: &mut App) {
             let mut spans = vec![
                 Span::styled(short_time(&t.timestamp), dim()),
                 Span::raw(" "),
-                Span::raw(t.name.clone().unwrap_or_else(|| "(unnamed)".into())),
+                Span::raw(runview::clean_line(
+                    t.name.as_deref().unwrap_or("(unnamed)"),
+                )),
             ];
             if t.level.as_deref() == Some("ERROR") {
                 spans.push(Span::styled(" !", health_style(app, Health::Failed)));
@@ -259,7 +261,9 @@ fn draw_steps(f: &mut Frame, area: Rect, app: &mut App) {
     let tree = app.view == View::Tree;
     let title = match &app.detail {
         Some(d) => {
-            let mut parts = vec![d.trace.name.clone().unwrap_or_else(|| "(unnamed)".into())];
+            let mut parts = vec![runview::clean_line(
+                d.trace.name.as_deref().unwrap_or("(unnamed)"),
+            )];
             // first after the name: a long title is cut at the end, and a cut run must not hide that
             if d.stats.truncated {
                 parts.push(format!("CUT {} rows", d.stats.omitted));
@@ -294,7 +298,7 @@ fn draw_steps(f: &mut Frame, area: Rect, app: &mut App) {
     if app.detail.is_none() {
         let msg = match (&app.loading, &app.error) {
             (Some(_), _) => "loading…".to_string(),
-            (None, Some(e)) => e.clone(),
+            (None, Some(e)) => runview::clean_line(e),
             (None, None) if app.traces.is_empty() => "no traces in the window".into(),
             _ => "select a trace".into(),
         };
@@ -442,9 +446,12 @@ fn draw_bar(f: &mut Frame, area: Rect, app: &App) {
             Span::styled("▏  Enter keeps  Esc clears", dim()),
         ])
     } else if let Some(s) = &app.status {
-        Line::from(s.clone())
+        Line::from(runview::clean_line(s))
     } else if let Some(e) = &app.error {
-        Line::from(Span::styled(e.clone(), health_style(app, Health::Failed)))
+        Line::from(Span::styled(
+            runview::clean_line(e),
+            health_style(app, Health::Failed),
+        ))
     } else if app.loading.is_some() {
         Line::from(Span::styled("loading…", dim()))
     } else {

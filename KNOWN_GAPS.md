@@ -55,6 +55,39 @@ Everything below is why a green test run does not yet mean the product is good.
 - **Risks that stay risks:** Langfuse may add a trace view to its CLI; the
   audience of Langfuse users who work in a terminal is small.
 
+## What the case corpus covers, and what it does not
+
+`examples/agents/gen_cases.py` writes about 75 synthetic traces (about 82 with
+`--big`): odd shapes (deep, wide, loops, cycles, orphans, duplicate ids), every
+failure pattern (first, middle, last, retried, exhausted, hidden in a cut),
+payload shapes, timestamps, kinds, hostile bytes in every field, and files that
+must be refused. `run_cases.py` holds each to the same rules (exit code, no
+control bytes, valid `--json`, steps numbered 1..N, no row lost, `next:` prints,
+`ls --file` one clean line, deterministic) and `run_tui_cases.py` opens each in
+the terminal UI. `cargo test --test cases` runs the first two. It does not cover:
+
+- **Scores are fetched but never shown.** `get`, `--json` and the terminal UI
+  print no score, so an eval result such as `resolved=false` or a comment on a
+  step is invisible. The corpus has no score cases for that reason.
+- **Real framework output** beyond LangGraph and ADK: CrewAI, AutoGen,
+  LlamaIndex, Vercel AI SDK, the OpenAI Agents SDK, Pydantic AI. Their tool-call
+  and message shapes are guessed from three model formats in the corpus.
+- **Multimodal payloads** (images or audio inside messages) and **streaming**
+  (`timeToFirstToken`) beyond a timestamp.
+- **The server paths:** paging and cursors, retries on 429 and 5xx, auth
+  failures, timeouts, a server that returns rows for another trace, the legacy
+  API. They are covered by mocked tests, not by the corpus.
+- **Sessions:** `ls --session`, `n` and `p` across turns, and a session of many
+  traces.
+- **The web UI** and the clipboard copy (`y`), including what `y` puts on the
+  clipboard from a hostile trace.
+- **Terminal sizes** other than 120x30 in the case runs; narrow and tiny
+  terminals are covered only by the snapshot tests on the fixtures.
+- **Names in the browser:** bidi characters in trace names are not stripped
+  by the web UI.
+- **The invariants are mine.** They catch crashes, lost rows and leaks; they do
+  not judge whether a run view reads well.
+
 ## Unverified against a real server
 
 - **Langfuse 3.x (the bank).** The legacy read path is covered only by mocked
