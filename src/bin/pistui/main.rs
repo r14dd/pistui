@@ -77,9 +77,9 @@ async fn web(conn: &cli::Conn, args: &cli::Web) -> Result<()> {
 }
 
 fn build_env_explain() -> Option<pistui::explain::ExplainClient> {
-    let api_key = std::env::var("LLM_API_KEY")
-        .or_else(|_| std::env::var("OPENAI_API_KEY"))
-        .ok();
+    // Only pistui's own variable turns explain on. A key set for other tools
+    // (OPENAI_API_KEY) must not send traces to a third party.
+    let api_key = std::env::var("LLM_API_KEY").ok();
 
     let base_url =
         std::env::var("LLM_BASE_URL").unwrap_or_else(|_| pistui::explain::DEFAULT_BASE_URL.into());

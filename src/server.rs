@@ -261,7 +261,7 @@ async fn explain_trace(
         return (
             StatusCode::BAD_REQUEST,
             axum::Json(serde_json::json!({
-                "error": "no LLM configured - provide api_key in request or set OPENAI_API_KEY"
+                "error": "no LLM configured - provide api_key in request or set LLM_API_KEY"
             })),
         )
             .into_response();

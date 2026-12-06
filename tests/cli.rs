@@ -276,3 +276,38 @@ fn help_never_prints_credentials_from_the_environment() {
         assert!(!text.contains("SENTINEL"), "{args:?} leaked a key:\n{text}");
     }
 }
+
+/// Start `pistui web` on a file with `env` set; return what it said on stderr.
+fn web_stderr(env: &[(&str, &str)]) -> String {
+    use std::io::Read;
+    use std::process::Stdio;
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_pistui"));
+    cmd.args(["web", "--no-open", "--file", &fixture("tool_error.json")])
+        .env_remove("LLM_API_KEY")
+        .env_remove("OPENAI_API_KEY")
+        .stderr(Stdio::piped())
+        .stdout(Stdio::null());
+    for (k, v) in env {
+        cmd.env(k, v);
+    }
+    let mut child = cmd.spawn().unwrap();
+    std::thread::sleep(std::time::Duration::from_millis(1500));
+    child.kill().unwrap();
+    let mut text = String::new();
+    child
+        .stderr
+        .take()
+        .unwrap()
+        .read_to_string(&mut text)
+        .unwrap();
+    child.wait().unwrap();
+    text
+}
+
+#[test]
+fn explain_is_off_for_a_key_set_for_other_tools() {
+    let off = web_stderr(&[("OPENAI_API_KEY", "sk-not-for-pistui")]);
+    assert!(!off.contains("explain enabled"), "{off}");
+    let on = web_stderr(&[("LLM_API_KEY", "sk-for-pistui")]);
+    assert!(on.contains("explain enabled"), "{on}");
+}

@@ -9,6 +9,10 @@
 - The browser UI moved to `pistui web`.
 - A trace cut at the row limit says so in `get`, `get --json` and the terminal UI.
 - Control characters in trace text are replaced before they reach the terminal.
+- Security: `--help` no longer prints the Langfuse keys held in the environment.
+- Security: the browser UI's Explain is enabled only by `LLM_API_KEY`; `OPENAI_API_KEY` (set for other tools) no longer sends traces to a model.
+- `LANGFUSE_BASE_URL` is read as the host; unknown step kinds keep their name; `b` shows timing bars in the terminal UI.
+- README rewritten for a first-time reader: what the output means, exit codes, and what the tool does on the network.
 - Edition 2024.
 
 ## 0.3.0
