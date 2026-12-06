@@ -73,6 +73,12 @@ The rule that produces it is generic, with no framework-specific code:
 - **R4** Unknown step kinds are shown under their own name and never fail the
   parse.
 - **R5** The full tree is always one flag or one key away.
+- **R6** An error propagates up through every ancestor (LangGraph marks the
+  failing model call, its agent step and the root all as ERROR). Show the
+  deepest errored step as the origin and the ancestors as "propagated".
+- **R7** A step can fail without being marked: an ADK tool whose error is
+  turned into a result by a callback shows level DEFAULT and an output with an
+  `error` key. Flag outputs with a top-level `error` key as a warning.
 
 The rule is tested on a LangGraph trace (what the bank produces, and the
 noisiest shape) and at least one non-LangGraph trace. A framework-specific fix
@@ -211,12 +217,9 @@ Practices:
 Time is not the constraint; each milestone ends when it is good, on real
 traces. Rough sizes in days of focused work are a guide only.
 
-**M0: Real traces and a benchmark (about 1 day).**
-A free Langfuse Cloud project. Two throwaway agents send traces to it: a small
-LangGraph agent with tools and at least one failing call, and
-`adk-eval-agent`. Captured traces are saved in the repo as fixtures. On one of
-them, record the size of the raw JSON and what an agent needs through the
-official CLI and through lftrace to find the failing step.
+**M0: Real traces and a benchmark. Done 2026-12-06.**
+Code in `examples/agents/`, fixtures in `tests/fixtures/` (synthetic, project
+id and public key redacted). Results are in section 9a.
 
 **M1: Sources (2 to 3 days).**
 The seam, the new-endpoint client beside the old one, version detection, and
@@ -240,13 +243,72 @@ around a terminal recording, the move to the project's own GitHub home
 across a session's turns; the built-in receiver; the promptfoo-style eval
 runner as a separate project reusing the run view.
 
+## 9a. What M0 found
+
+Sources: a scripted LangGraph support agent (5 scenarios, 7 traces), the ADK
+on-call agent (2 scenarios, each captured with and without message content),
+and pistui's seed script (2 traces). 13 fixtures. Langfuse Cloud 4.94.0.
+
+**The API**
+- `GET /v2/observations?traceId=...` works with no time range, and a trace is
+  its rows (14 rows for the 3-step LangGraph run, 124 for the 25-step one).
+  Open question 2 is answered for Cloud.
+- The default field groups (`core,basic`) carry no payloads, no model name and
+  no latency. The tool must request `time,io,model,usage,metrics` (and
+  `metadata`, `trace_context` as needed). All were accepted together.
+- `input` and `output` are strings holding JSON, in every source.
+- The old `/traces` endpoint answers 410 "Removed on 2026-11-16" on Cloud, so
+  pistui 0.3.0 is confirmed broken there.
+
+**The traces**
+- Step kinds seen: LangGraph gives AGENT, CHAIN, GENERATION, TOOL; ADK gives
+  SPAN, AGENT, GENERATION, TOOL; the seed script gives SPAN, GENERATION.
+  pistui's `SpanKind` knows three. (R4 stands.)
+- LangGraph wrappers are most of the trace: 9 of 14 rows in the small run and
+  100 of 124 in the large one are agent, chain and route steps with no content
+  of their own. The hide-containers rule has plenty to hide.
+- Tool calls appear twice in LangGraph: as a TOOL step and inside the previous
+  model call's output (R3 confirmed).
+- A failing tool is a TOOL step with level ERROR and the cause in
+  `statusMessage` (R1). A failing run marks three rows ERROR (R6).
+- ADK sends no prompts, tool arguments or results unless three environment
+  variables are set on the agent (`ADK_EXPERIMENTAL_TELEMETRY`,
+  `OTEL_SEMCONV_STABILITY_OPT_IN`, `OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT`).
+  Without them a tool step has no arguments at all, only a name and
+  `TOOL_ERROR`. With content on, a handled tool error is no longer marked
+  ERROR (R7). Both versions are fixtures. `get` should say when a step has no
+  payload because the agent did not send one.
+
+**The benchmark, on the LangGraph tool-error trace (the failing refund)**
+
+| Path | Size | Commands | Answers "what failed and why" |
+|---|---|---|---|
+| Raw v2 rows, all field groups, compact JSON | 42,581 B | 1 | yes, buried in 14 rows |
+| Official CLI, default fields | 7,874 B | 1 | the failing step and its message, but no arguments, no order, no model text |
+| Official CLI, `--fields core,basic,io,usage` | 28,507 B | 1 (needs the flag) | yes, with payloads, as 14 unordered rows |
+| Hand-written target `get` | 777 B | 1 | yes: the order of steps, the tool arguments, the 403 and the final reply |
+
+The target is about 55 times smaller than the raw rows and 37 times smaller
+than the official CLI with payloads. `tests/fixtures/tool_error.target.txt`
+is the target; M2's first test is to produce it from `tool_error.json`.
+
+**Not measured**
+- `lftrace`. Running it against the project was blocked (third-party code
+  with the project's keys). Its README says it shows no inputs or outputs, so
+  it cannot name the refund arguments; unconfirmed by a run.
+- The JSON the Langfuse page's download button gives. It needs one manual
+  download of one trace from the page; `--file` (G8) must read it.
+- The MCP's size. Not installed here.
+
 ## 10. The bar
 
 Measured on the M0 fixtures, fixed before M2 ends:
 
-- The default `get` output is a set fraction of the raw trace JSON's size. The
-  fraction is chosen after M0's measurement; the working target is under one
-  tenth.
+- The default `get` output is at most one twentieth of the raw v2 rows with
+  all field groups, on the fixtures that have payloads. The hand-written
+  target is one fifty-fifth on the tool-error trace, so one twentieth leaves
+  room. On the 124-row trace the same limit applies to the line budget, not
+  just the payloads.
 - An agent given only a trace id and the skill file names the failing step and
   its cause in at most two commands, on three different traces.
 - A person reading the run view of a trace they have not seen can say what the
@@ -290,9 +352,9 @@ Measured on the M0 fixtures, fixed before M2 ends:
 
 1. The bank's exact Langfuse version ("I think 3"). One request to
    `/api/public/health` on the work network settles it.
-2. Whether `/v2/observations` needs a time range when a trace id is given. If
-   so, `get` needs a default window. Settled in M1 against the Cloud project.
-3. The exact size fraction for the bar. Settled after M0.
+2. Whether older 4.x self-hosted versions also accept a trace id with no time
+   range. Cloud (4.94.0) does.
+3. The page's downloaded-JSON format, for `--file`. Needs one real download.
 4. Risks that stay risks: Langfuse may add a trace view to its own CLI; the
    audience of Langfuse users who work in a terminal is small (the official
    CLI has 71 stars), which is why the receiver is next after release.

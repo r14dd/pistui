@@ -1,0 +1,6 @@
+[project]
+name = "pistui-example-agents"
+version = "0.1.0"
+description = "Throwaway agents that send synthetic traces to Langfuse, for pistui fixtures"
+requires-python = ">=3.12"
+dependencies = ["langgraph", "langchain-core", "langfuse"]
