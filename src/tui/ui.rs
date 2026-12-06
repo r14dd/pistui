@@ -93,8 +93,8 @@ fn health_style(app: &App, health: Health) -> Style {
         (Health::Failed, false) => Style::new().add_modifier(Modifier::BOLD | Modifier::UNDERLINED),
         (Health::Propagated, true) => Style::new().fg(Color::Red).add_modifier(Modifier::DIM),
         (Health::Propagated, false) => Style::new().add_modifier(Modifier::DIM),
-        (Health::Warn, true) => Style::new().fg(Color::Yellow),
-        (Health::Warn, false) => Style::new().add_modifier(Modifier::UNDERLINED),
+        (Health::Warn | Health::Retried, true) => Style::new().fg(Color::Yellow),
+        (Health::Warn | Health::Retried, false) => Style::new().add_modifier(Modifier::UNDERLINED),
     }
 }
 

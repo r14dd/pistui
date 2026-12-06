@@ -18,7 +18,7 @@ use serde_json::Value;
 
 use crate::model::{SpanKind, SpanNode, SpanStatus, Trace, TraceStats};
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum StepKind {
     Model,
@@ -56,6 +56,8 @@ pub enum Health {
     Failed,
     /// A step marked failed only because a step inside it failed.
     Propagated,
+    /// Failed, but the same call ran again later and succeeded.
+    Retried,
 }
 
 #[derive(Debug, Clone)]
@@ -91,8 +93,10 @@ pub struct RunView {
     /// Every step in tree order, shown or not.
     pub steps: Vec<Step>,
     pub hidden: usize,
-    /// Steps where an error started.
+    /// Steps where an error started and no later retry succeeded.
     pub origins: usize,
+    /// Failed steps that a later identical call recovered.
+    pub retried: usize,
     /// Indexes into `steps` of the shown ones, in run order (by start time).
     pub order: Vec<usize>,
 }
@@ -177,13 +181,56 @@ pub fn build(tree: &[SpanNode]) -> RunView {
         steps[i].n = Some(rank + 1);
     }
     let hidden = steps.len() - order.len();
+    let retried = mark_retried(&mut steps, &order);
     let origins = steps.iter().filter(|s| s.health == Health::Failed).count();
     RunView {
         steps,
         hidden,
         origins,
+        retried,
         order,
     }
+}
+
+/// A failed step is `Retried` when a later step with the same kind, name and
+/// input succeeded. Only that exact repeat counts as recovery: a different
+/// step succeeding afterwards does not undo a failure.
+fn mark_retried(steps: &mut [Step], order: &[usize]) -> usize {
+    let failed: std::collections::HashSet<(StepKind, String)> = order
+        .iter()
+        .map(|&i| &steps[i])
+        .filter(|s| s.health == Health::Failed && s.kind != StepKind::Wrapper)
+        .map(|s| (s.kind, s.name.clone()))
+        .collect();
+    if failed.is_empty() {
+        return 0;
+    }
+    let key = |s: &Step| {
+        (
+            s.kind,
+            s.name.clone(),
+            s.input.as_ref().map(Value::to_string),
+        )
+    };
+    let mut ok_later = std::collections::HashSet::new();
+    let mut recovered = Vec::new();
+    for &i in order.iter().rev() {
+        let s = &steps[i];
+        if !failed.contains(&(s.kind, s.name.clone())) {
+            continue;
+        }
+        match s.health {
+            Health::Ok => {
+                ok_later.insert(key(s));
+            }
+            Health::Failed if ok_later.contains(&key(s)) => recovered.push(i),
+            _ => {}
+        }
+    }
+    for &i in &recovered {
+        steps[i].health = Health::Retried;
+    }
+    recovered.len()
 }
 
 fn walk(nodes: &[SpanNode], depth: usize, out: &mut Vec<Step>) {
@@ -470,6 +517,8 @@ pub fn status_text(step: &Step) -> String {
         (Health::Failed, Some(m)) => format!("ERROR {m}"),
         (Health::Failed, None) => "ERROR".into(),
         (Health::Propagated, _) => "ERROR (propagated)".into(),
+        (Health::Retried, Some(m)) => format!("RETRIED ok after {m}"),
+        (Health::Retried, None) => "RETRIED ok".into(),
         (Health::Warn, Some(m)) => format!("WARN {m}"),
         (Health::Warn, None) => "WARN".into(),
         (Health::Ok, _) => String::new(),
@@ -556,6 +605,9 @@ pub fn header(trace: &Trace, stats: &TraceStats, rv: &RunView) -> String {
             if rv.origins == 1 { "" } else { "s" }
         ));
     }
+    if rv.retried > 0 {
+        first.push(format!("{} retried ok", rv.retried));
+    }
     let mut lines = vec![first.join("  ")];
     let mut second = Vec::new();
     if let Some(s) = &trace.session_id {
@@ -579,7 +631,10 @@ pub fn error_context(rv: &RunView) -> Vec<bool> {
     let n = rv.steps.len();
     let mut keep = vec![false; n];
     for i in 0..n {
-        if matches!(rv.steps[i].health, Health::Failed | Health::Warn) {
+        if matches!(
+            rv.steps[i].health,
+            Health::Failed | Health::Warn | Health::Retried
+        ) {
             keep[i] = true;
             let mut depth = rv.steps[i].depth;
             for j in (0..i).rev() {
@@ -960,5 +1015,22 @@ mod tests {
             "a\u{fffd}]0;x\u{fffd}b\tc\nd"
         );
         assert!(!clip("\u{1b}[31mred", 50).contains('\u{1b}'));
+    }
+
+    #[test]
+    fn a_failure_the_same_call_recovered_from_is_not_an_error() {
+        let (_, _, rv) = load("monster");
+        // two 429s on shard 0 and two on shard 10 were retried and worked
+        assert_eq!(rv.retried, 4);
+        // the offline shard and the final escalation never recovered
+        assert_eq!(rv.origins, 2);
+        let retried: Vec<_> = rv
+            .visible()
+            .filter(|s| s.health == Health::Retried)
+            .collect();
+        assert!(retried.iter().all(|s| s.name == "fetch_shard"));
+        // a different step succeeding later is not a recovery (tool_error.json)
+        let (_, _, rv) = load("tool_error");
+        assert_eq!((rv.origins, rv.retried), (1, 0));
     }
 }

@@ -13,8 +13,6 @@ when its fix is committed with a test.
 - **A cut still loses the end past 20,000 rows** on the current API, which is
   read up to that ceiling. `get` and the UIs keep the start and the end of what
   was read. The legacy API reads every page, so it has no ceiling.
-- **Recovered errors count as failures.** A 429 that was retried and succeeded
-  adds to the error count, to `--errors`, and can be the `next:` target.
 - **The flat view does not say which agent a step belongs to** when a run has
   many workers or sub-agents.
 - **`get` output has no size budget.** 5,000 rows print about 2,200 lines.
