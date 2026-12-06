@@ -1,5 +1,5 @@
 use base64::Engine;
-use reqwest::header::{HeaderMap, HeaderValue, AUTHORIZATION};
+use reqwest::header::{AUTHORIZATION, HeaderMap, HeaderValue};
 use std::time::Duration;
 
 use crate::model::{Error, Observation, Result, Score, Trace};

@@ -1,11 +1,11 @@
 //! Drawing. Reads the state, writes to a frame, changes nothing but the
 //! scroll positions ratatui keeps for its lists.
 
+use ratatui::Frame;
 use ratatui::layout::{Constraint, Layout, Rect};
 use ratatui::style::{Color, Modifier, Style};
 use ratatui::text::{Line, Span, Text};
 use ratatui::widgets::{Block, BorderType, Clear, List, ListItem, Paragraph, Wrap};
-use ratatui::Frame;
 
 use super::app::{App, Focus, View};
 use crate::runview::{self, Health, Step, StepKind};

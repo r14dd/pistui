@@ -198,10 +198,10 @@ fn format_node(
     }
     out.push_str(")\n");
 
-    if node.status == SpanStatus::Error {
-        if let Some(msg) = &node.status_message {
-            out.push_str(&format!("{indent}  error: {msg}\n"));
-        }
+    if node.status == SpanStatus::Error
+        && let Some(msg) = &node.status_message
+    {
+        out.push_str(&format!("{indent}  error: {msg}\n"));
     }
 
     for child in &node.children {

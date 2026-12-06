@@ -3,11 +3,11 @@
 use pistui::model::Trace;
 use pistui::runview;
 use pistui::source::FileSource;
-use pistui::tui::app::{App, Detail, Effect, Focus, Msg, DEBOUNCE_MS};
+use pistui::tui::app::{App, DEBOUNCE_MS, Detail, Effect, Focus, Msg};
 use pistui::tui::ui;
+use ratatui::Terminal;
 use ratatui::backend::TestBackend;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
-use ratatui::Terminal;
 
 fn load(name: &str) -> Detail {
     let path = format!("{}/tests/fixtures/{name}.json", env!("CARGO_MANIFEST_DIR"));

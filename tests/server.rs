@@ -8,7 +8,7 @@ use wiremock::{Mock, MockServer, ResponseTemplate};
 
 use pistui::cache::TraceCache;
 use pistui::langfuse;
-use pistui::server::{router, router_with_state, AppState};
+use pistui::server::{AppState, router, router_with_state};
 
 async fn setup() -> (axum::Router, MockServer) {
     let mock = MockServer::start().await;
@@ -614,10 +614,12 @@ async fn explain_without_key_returns_400() {
         .await
         .unwrap();
     let data: serde_json::Value = serde_json::from_slice(&body).unwrap();
-    assert!(data["error"]
-        .as_str()
-        .unwrap()
-        .contains("no LLM configured"));
+    assert!(
+        data["error"]
+            .as_str()
+            .unwrap()
+            .contains("no LLM configured")
+    );
 }
 
 // --- GET /api/config (extended) ---

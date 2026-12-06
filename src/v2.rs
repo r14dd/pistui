@@ -124,10 +124,10 @@ fn payload(v: Option<Value>) -> Option<Value> {
         Value::Null => None,
         Value::String(s) => {
             let t = s.trim_start();
-            if t.starts_with(['{', '[', '"']) {
-                if let Ok(parsed) = serde_json::from_str::<Value>(&s) {
-                    return Some(parsed);
-                }
+            if t.starts_with(['{', '[', '"'])
+                && let Ok(parsed) = serde_json::from_str::<Value>(&s)
+            {
+                return Some(parsed);
             }
             Some(Value::String(s))
         }
@@ -408,11 +408,12 @@ mod tests {
             .unwrap();
         assert_eq!(tool.kind, SpanKind::Tool);
         assert_eq!(tool.level.as_deref(), Some("ERROR"));
-        assert!(tool
-            .status_message
-            .as_deref()
-            .unwrap()
-            .contains("403 Forbidden"));
+        assert!(
+            tool.status_message
+                .as_deref()
+                .unwrap()
+                .contains("403 Forbidden")
+        );
         // the tool's arguments were a JSON string; they are an object now
         assert_eq!(tool.input.as_ref().unwrap()["amount"], 129.0);
 

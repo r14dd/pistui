@@ -399,22 +399,22 @@ mod tests {
 
     #[test]
     fn token_and_cost_aggregation() {
-        let mut gen = obs(
+        let mut r#gen = obs(
             "llm",
             None,
             SpanKind::Generation,
             "2026-06-10T14:00:00.000Z",
             Some("2026-06-10T14:00:01.000Z"),
         );
-        gen.usage = Some(Usage {
+        r#gen.usage = Some(Usage {
             input: Some(100),
             output: Some(50),
             total: Some(150),
             unit: Some("TOKENS".into()),
         });
-        gen.calculated_total_cost = Some(0.003);
+        r#gen.calculated_total_cost = Some(0.003);
 
-        let (_, stats) = build_tree(&[gen], &[]);
+        let (_, stats) = build_tree(&[r#gen], &[]);
         assert_eq!(stats.total_tokens_in, 100);
         assert_eq!(stats.total_tokens_out, 50);
         assert!((stats.total_cost - 0.003).abs() < f64::EPSILON);
@@ -422,21 +422,21 @@ mod tests {
 
     #[test]
     fn token_fallback_to_total_when_in_out_absent() {
-        let mut gen = obs(
+        let mut r#gen = obs(
             "llm",
             None,
             SpanKind::Generation,
             "2026-06-10T14:00:00.000Z",
             Some("2026-06-10T14:00:01.000Z"),
         );
-        gen.usage = Some(Usage {
+        r#gen.usage = Some(Usage {
             input: None,
             output: None,
             total: Some(200),
             unit: None,
         });
 
-        let (tree, stats) = build_tree(&[gen], &[]);
+        let (tree, stats) = build_tree(&[r#gen], &[]);
         // When only total is present, it falls through to total_tokens_in as the best approximation
         assert_eq!(tree[0].tokens_total, Some(200));
         assert_eq!(stats.total_tokens_in, 200);
@@ -600,16 +600,16 @@ mod tests {
 
     #[test]
     fn ttft_computed_for_generation_with_completion_start_time() {
-        let mut gen = obs(
+        let mut r#gen = obs(
             "llm",
             None,
             SpanKind::Generation,
             "2026-06-10T14:00:00.000Z",
             Some("2026-06-10T14:00:02.000Z"),
         );
-        gen.completion_start_time = Some("2026-06-10T14:00:00.500Z".into());
+        r#gen.completion_start_time = Some("2026-06-10T14:00:00.500Z".into());
 
-        let (tree, _) = build_tree(&[gen], &[]);
+        let (tree, _) = build_tree(&[r#gen], &[]);
         assert_eq!(tree[0].ttft_ms, Some(500.0));
     }
 }

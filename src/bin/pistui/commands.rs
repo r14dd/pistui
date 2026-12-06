@@ -2,7 +2,7 @@
 
 use std::process::ExitCode;
 
-use anyhow::{bail, Context, Result};
+use anyhow::{Context, Result, bail};
 use pistui::model::Error as ModelError;
 use pistui::model::Trace;
 use pistui::runview::{self, RenderOpts, RunView};
@@ -230,7 +230,9 @@ pub async fn ls(conn: &Conn, a: &Ls) -> Result<()> {
     }
     if a.errors {
         if matches!(source, Source::Legacy(_)) {
-            bail!("--errors needs the current API: the legacy API does not say which traces failed (use `pistui get` on a trace)");
+            bail!(
+                "--errors needs the current API: the legacy API does not say which traces failed (use `pistui get` on a trace)"
+            );
         }
         traces.retain(|t| t.level.as_deref() == Some("ERROR"));
     }

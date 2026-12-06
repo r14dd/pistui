@@ -241,14 +241,14 @@ fn walk(nodes: &[SpanNode], depth: usize, out: &mut Vec<Step>) {
 /// A tool result from LangChain is a message object whose `content` is the
 /// result as text. Unwrap it; leave anything else alone.
 pub fn unwrap_tool_result(v: &Value) -> Value {
-    if let Value::Object(o) = v {
-        if let Some(Value::String(content)) = o.get("content") {
-            let looks_like_message = o.contains_key("tool_call_id")
-                || o.get("type").and_then(Value::as_str) == Some("tool")
-                || o.get("role").and_then(Value::as_str) == Some("tool");
-            if looks_like_message {
-                return serde_json::from_str(content).unwrap_or_else(|_| v_string(content));
-            }
+    if let Value::Object(o) = v
+        && let Some(Value::String(content)) = o.get("content")
+    {
+        let looks_like_message = o.contains_key("tool_call_id")
+            || o.get("type").and_then(Value::as_str) == Some("tool")
+            || o.get("role").and_then(Value::as_str) == Some("tool");
+        if looks_like_message {
+            return serde_json::from_str(content).unwrap_or_else(|_| v_string(content));
         }
     }
     v.clone()
@@ -588,10 +588,10 @@ pub fn render_text(trace: &Trace, stats: &TraceStats, rv: &RunView, opts: &Rende
         if !opts.tree && !s.shown() {
             continue;
         }
-        if let Some(k) = &keep {
-            if !k[i] {
-                continue;
-            }
+        if let Some(k) = &keep
+            && !k[i]
+        {
+            continue;
         }
         let indent = if opts.tree { s.depth * 2 } else { 0 };
         out.push_str(&step_line(s, opts, indent));

@@ -177,17 +177,21 @@ async fn full_flow_list_then_detail() {
 
     let resp = http.get(format!("{base}/style.css")).send().await.unwrap();
     assert_eq!(resp.status(), 200);
-    assert!(resp.headers()["content-type"]
-        .to_str()
-        .unwrap()
-        .contains("css"));
+    assert!(
+        resp.headers()["content-type"]
+            .to_str()
+            .unwrap()
+            .contains("css")
+    );
 
     let resp = http.get(format!("{base}/tree.js")).send().await.unwrap();
     assert_eq!(resp.status(), 200);
-    assert!(resp.headers()["content-type"]
-        .to_str()
-        .unwrap()
-        .contains("javascript"));
+    assert!(
+        resp.headers()["content-type"]
+            .to_str()
+            .unwrap()
+            .contains("javascript")
+    );
 
     let resp = http.get(format!("{base}/traces/t-1")).send().await.unwrap();
     assert_eq!(resp.status(), 200);
