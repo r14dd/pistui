@@ -427,7 +427,8 @@ pub fn summary(step: &Step) -> String {
     }
 }
 
-fn status_text(step: &Step) -> String {
+/// `ERROR 403 Forbidden`, `WARN upstream 503`, or nothing for a healthy step.
+pub fn status_text(step: &Step) -> String {
     match (step.health, &step.message) {
         (Health::Failed, Some(m)) => format!("ERROR {m}"),
         (Health::Failed, None) => "ERROR".into(),

@@ -27,8 +27,15 @@ async fn run(args: cli::Args) -> Result<()> {
         Some(cli::Cmd::Ls(a)) => commands::ls(&args.conn, a).await,
         Some(cli::Cmd::Web(a)) => web(&args.conn, a).await,
         None => {
-            cli::Args::command().print_help()?;
-            Ok(())
+            use std::io::IsTerminal;
+            // an agent or a pipe gets the help, not a screen it cannot read
+            if !(std::io::stdin().is_terminal() && std::io::stdout().is_terminal()) {
+                cli::Args::command().print_help()?;
+                return Ok(());
+            }
+            let (source, _) = commands::connect(&args.conn, false).await?;
+            let cache = Arc::new(pistui::cache::TraceCache::with_source(source));
+            pistui::tui::run::run(cache).await
         }
     }
 }

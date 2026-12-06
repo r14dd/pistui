@@ -6,4 +6,5 @@ pub mod parser;
 pub mod runview;
 pub mod server;
 pub mod source;
+pub mod tui;
 pub mod v2;

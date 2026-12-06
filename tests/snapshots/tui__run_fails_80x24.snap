@@ -1,0 +1,28 @@
+---
+source: tests/tui.rs
+expression: "screen(&mut app, w, h)"
+---
+┏ support-agent  45/35 tok  1 error  5 ┓┏ step ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+┃ 1 MODEL scripted-gpt-4.1  1ms  calls ┃┃step 3  MODEL  ScriptedModel          ┃
+┃ 2 TOOL  lookup_order  1ms  {"order_id┃┃scripted-gpt-4.1                      ┃
+┃ 3 MODEL scripted-gpt-4.1  ERROR upstr┃┃ERROR upstream model timeout after 30s┃
+┃                                      ┃┃<1ms                                  ┃
+┃                                      ┃┃                                      ┃
+┃                                      ┃┃input                                 ┃
+┃                                      ┃┃[                                     ┃
+┃                                      ┃┃  {                                   ┃
+┃                                      ┃┃    "role": "user",                   ┃
+┃                                      ┃┃    "content": "Where is order        ┃
+┃                                      ┃┃A-1003?"                              ┃
+┃                                      ┃┃  },                                  ┃
+┃                                      ┃┃  {                                   ┃
+┃                                      ┃┃    "role": "assistant",              ┃
+┃                                      ┃┃    "content": "",                    ┃
+┃                                      ┃┃    "tool_calls": [                   ┃
+┃                                      ┃┃      {                               ┃
+┃                                      ┃┃        "name": "lookup_order",       ┃
+┃                                      ┃┃        "args": {                     ┃
+┃                                      ┃┃          "order_id": "A-1003"        ┃
+┃                                      ┃┃        },                            ┃
+┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+j/k move  Tab pane  Enter open  t tree  e error  n/p turn  y copy  / filter  ? h

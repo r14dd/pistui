@@ -1,0 +1,386 @@
+//! Drawing. Reads the state, writes to a frame, changes nothing but the
+//! scroll positions ratatui keeps for its lists.
+
+use ratatui::layout::{Constraint, Layout, Rect};
+use ratatui::style::{Color, Modifier, Style};
+use ratatui::text::{Line, Span, Text};
+use ratatui::widgets::{Block, BorderType, Clear, List, ListItem, Paragraph, Wrap};
+use ratatui::Frame;
+
+use super::app::{App, Focus, View};
+use crate::runview::{self, Health, Step, StepKind};
+
+const MIN_WIDTH: u16 = 50;
+const MIN_HEIGHT: u16 = 8;
+/// Width at which all three panes fit side by side.
+const WIDE: u16 = 110;
+/// Most characters of a payload drawn in the detail pane.
+const DETAIL_MAX: usize = 20_000;
+
+pub fn draw(f: &mut Frame, app: &mut App) {
+    let area = f.area();
+    if area.width < MIN_WIDTH || area.height < MIN_HEIGHT {
+        f.render_widget(
+            Paragraph::new(format!(
+                "terminal too small (need {MIN_WIDTH}x{MIN_HEIGHT})"
+            )),
+            area,
+        );
+        return;
+    }
+    let [main, bar] = Layout::vertical([Constraint::Min(3), Constraint::Length(1)]).areas(area);
+
+    if main.width >= WIDE {
+        let [list, steps, detail] = Layout::horizontal([
+            Constraint::Length(32),
+            Constraint::Percentage(40),
+            Constraint::Fill(1),
+        ])
+        .areas(main);
+        draw_list(f, list, app);
+        draw_steps(f, steps, app);
+        draw_detail(f, detail, app);
+    } else if app.focus == Focus::List {
+        let [list, steps] =
+            Layout::horizontal([Constraint::Length(32), Constraint::Fill(1)]).areas(main);
+        draw_list(f, list, app);
+        draw_steps(f, steps, app);
+    } else {
+        let [steps, detail] =
+            Layout::horizontal([Constraint::Percentage(50), Constraint::Fill(1)]).areas(main);
+        draw_steps(f, steps, app);
+        draw_detail(f, detail, app);
+    }
+    draw_bar(f, bar, app);
+    if app.help {
+        draw_help(f, main);
+    }
+}
+
+fn pane<'a>(app: &App, title: Line<'a>, focus: Focus) -> Block<'a> {
+    let focused = app.focus == focus;
+    Block::bordered()
+        .border_type(if focused {
+            BorderType::Thick
+        } else {
+            BorderType::Plain
+        })
+        .title(title)
+}
+
+fn kind_style(app: &App, kind: StepKind) -> Style {
+    if !app.color {
+        return match kind {
+            StepKind::Wrapper => Style::new().add_modifier(Modifier::DIM),
+            _ => Style::new(),
+        };
+    }
+    match kind {
+        StepKind::Model => Style::new().fg(Color::Green),
+        StepKind::Tool => Style::new().fg(Color::Cyan),
+        StepKind::Fetch | StepKind::Embed | StepKind::Check => Style::new().fg(Color::Magenta),
+        StepKind::Wrapper => Style::new().add_modifier(Modifier::DIM),
+        StepKind::Event | StepKind::Step => Style::new(),
+    }
+}
+
+fn health_style(app: &App, health: Health) -> Style {
+    match (health, app.color) {
+        (Health::Ok, _) => Style::new(),
+        (Health::Failed, true) => Style::new().fg(Color::Red).add_modifier(Modifier::BOLD),
+        (Health::Failed, false) => Style::new().add_modifier(Modifier::BOLD | Modifier::UNDERLINED),
+        (Health::Propagated, true) => Style::new().fg(Color::Red).add_modifier(Modifier::DIM),
+        (Health::Propagated, false) => Style::new().add_modifier(Modifier::DIM),
+        (Health::Warn, true) => Style::new().fg(Color::Yellow),
+        (Health::Warn, false) => Style::new().add_modifier(Modifier::UNDERLINED),
+    }
+}
+
+fn dim() -> Style {
+    Style::new().add_modifier(Modifier::DIM)
+}
+
+fn short_time(ts: &str) -> String {
+    // 2026-12-06T07:22:10.693Z -> 12-06 07:22:10
+    let date = ts.get(5..10).unwrap_or("");
+    let time = ts.get(11..19).unwrap_or("");
+    format!("{date} {time}")
+}
+
+fn draw_list(f: &mut Frame, area: Rect, app: &mut App) {
+    let traces = app.visible_traces();
+    let items: Vec<ListItem> = traces
+        .iter()
+        .map(|t| {
+            let mut spans = vec![
+                Span::styled(short_time(&t.timestamp), dim()),
+                Span::raw(" "),
+                Span::raw(t.name.clone().unwrap_or_else(|| "(unnamed)".into())),
+            ];
+            if t.level.as_deref() == Some("ERROR") {
+                spans.push(Span::styled(" !", health_style(app, Health::Failed)));
+            }
+            ListItem::new(Line::from(spans))
+        })
+        .collect();
+    let title = if app.filter.is_empty() {
+        format!(" traces ({}) ", traces.len())
+    } else {
+        format!(" traces ({} of {}) ", traces.len(), app.traces.len())
+    };
+    let block = pane(app, Line::from(title), Focus::List);
+    let list = List::new(items)
+        .block(block)
+        .highlight_style(Style::new().add_modifier(Modifier::REVERSED));
+    f.render_stateful_widget(list, area, &mut app.list_state);
+}
+
+fn step_line(app: &App, s: &Step, tree: bool) -> Line<'static> {
+    let n = match s.n {
+        Some(n) => format!("{n:>2} "),
+        None => " - ".into(),
+    };
+    let indent = if tree {
+        "  ".repeat(s.depth)
+    } else {
+        String::new()
+    };
+    let label = match s.kind {
+        StepKind::Model => s.model.as_deref().unwrap_or(&s.name),
+        _ => &s.name,
+    };
+    let mut spans = vec![
+        Span::styled(n, dim()),
+        Span::raw(indent),
+        Span::styled(format!("{:<5} ", s.kind.label()), kind_style(app, s.kind)),
+        Span::styled(label.to_string(), health_style(app, s.health)),
+    ];
+    let status = runview::status_text(s);
+    if !status.is_empty() {
+        spans.push(Span::styled(
+            format!("  {status}"),
+            health_style(app, s.health),
+        ));
+    }
+    if let Some(d) = s.duration_ms {
+        spans.push(Span::styled(
+            format!("  {}", runview::fmt_duration(d)),
+            dim(),
+        ));
+    }
+    if s.kind != StepKind::Wrapper {
+        let sum = runview::clip(&runview::summary(s), 200);
+        if !sum.is_empty() {
+            spans.push(Span::styled(format!("  {sum}"), dim()));
+        }
+    }
+    Line::from(spans)
+}
+
+fn draw_steps(f: &mut Frame, area: Rect, app: &mut App) {
+    let tree = app.view == View::Tree;
+    let title = match &app.detail {
+        Some(d) => {
+            let mut parts = vec![d.trace.name.clone().unwrap_or_else(|| "(unnamed)".into())];
+            if d.stats.total_tokens_in + d.stats.total_tokens_out > 0 {
+                parts.push(format!(
+                    "{}/{} tok",
+                    d.stats.total_tokens_in, d.stats.total_tokens_out
+                ));
+            }
+            if d.rv.origins > 0 {
+                parts.push(format!(
+                    "{} error{}",
+                    d.rv.origins,
+                    if d.rv.origins == 1 { "" } else { "s" }
+                ));
+            }
+            if !tree && d.rv.hidden > 0 {
+                parts.push(format!("{} hidden", d.rv.hidden));
+            }
+            if tree {
+                parts.push("tree".into());
+            }
+            format!(" {} ", parts.join("  "))
+        }
+        None => " run ".to_string(),
+    };
+    let block = pane(app, Line::from(title), Focus::Steps);
+    if app.detail.is_none() {
+        let msg = match (&app.loading, &app.error) {
+            (Some(_), _) => "loading…".to_string(),
+            (None, Some(e)) => e.clone(),
+            (None, None) if app.traces.is_empty() => "no traces in the window".into(),
+            _ => "select a trace".into(),
+        };
+        f.render_widget(
+            Paragraph::new(msg).block(block).wrap(Wrap { trim: true }),
+            area,
+        );
+        return;
+    }
+    let steps = app.displayed_steps();
+    let items: Vec<ListItem> = steps
+        .iter()
+        .map(|s| ListItem::new(step_line(app, s, tree)))
+        .collect();
+    let list = List::new(items)
+        .block(block)
+        .highlight_style(Style::new().add_modifier(Modifier::REVERSED));
+    f.render_stateful_widget(list, area, &mut app.steps_state);
+}
+
+fn payload_lines(label: &str, v: &Option<serde_json::Value>, out: &mut Vec<Line<'static>>) {
+    out.push(Line::from(Span::styled(
+        label.to_string(),
+        Style::new().add_modifier(Modifier::BOLD),
+    )));
+    let text = match v {
+        None => {
+            out.push(Line::from(Span::styled("none recorded", dim())));
+            return;
+        }
+        // a model's words read better as text than as an escaped JSON string
+        Some(serde_json::Value::String(s)) => s.clone(),
+        Some(v) => serde_json::to_string_pretty(v).unwrap_or_default(),
+    };
+    let total = text.chars().count();
+    let shown: String = text.chars().take(DETAIL_MAX).collect();
+    for l in shown.lines() {
+        out.push(Line::from(l.to_string()));
+    }
+    if total > DETAIL_MAX {
+        out.push(Line::from(Span::styled(
+            format!("… (+{} chars; y copies it all)", total - DETAIL_MAX),
+            dim(),
+        )));
+    }
+}
+
+fn detail_text(app: &App) -> Text<'static> {
+    let Some(step) = app.selected_step() else {
+        return Text::from(match &app.detail {
+            Some(_) => "no steps",
+            None => "",
+        });
+    };
+    let mut lines: Vec<Line<'static>> = Vec::new();
+    let mut head = vec![
+        Span::styled(
+            step.n.map(|n| format!("step {n}  ")).unwrap_or_default(),
+            dim(),
+        ),
+        Span::styled(
+            format!("{}  ", step.kind.label()),
+            kind_style(app, step.kind),
+        ),
+        Span::styled(step.name.clone(), Style::new().add_modifier(Modifier::BOLD)),
+    ];
+    if let Some(m) = step
+        .model
+        .as_ref()
+        .filter(|m| !step.name.contains(m.as_str()))
+    {
+        head.push(Span::styled(format!("  {m}"), dim()));
+    }
+    lines.push(Line::from(head));
+    let status = runview::status_text(step);
+    if !status.is_empty() {
+        lines.push(Line::from(Span::styled(
+            status,
+            health_style(app, step.health),
+        )));
+    }
+    let mut meta = Vec::new();
+    if let Some(d) = step.duration_ms {
+        meta.push(runview::fmt_duration(d));
+    }
+    if step.tokens_in.is_some() || step.tokens_out.is_some() {
+        meta.push(format!(
+            "{} in / {} out",
+            step.tokens_in.unwrap_or(0),
+            step.tokens_out.unwrap_or(0)
+        ));
+    }
+    if let Some(c) = step.cost.filter(|c| *c > 0.0) {
+        meta.push(format!("${c:.4}"));
+    }
+    if !meta.is_empty() {
+        lines.push(Line::from(Span::styled(meta.join("  "), dim())));
+    }
+    lines.push(Line::raw(""));
+    payload_lines("input", &step.input, &mut lines);
+    lines.push(Line::raw(""));
+    payload_lines("output", &step.output, &mut lines);
+    Text::from(lines)
+}
+
+fn draw_detail(f: &mut Frame, area: Rect, app: &mut App) {
+    let block = pane(app, Line::from(" step "), Focus::Steps);
+    let para = Paragraph::new(detail_text(app))
+        .block(block)
+        .wrap(Wrap { trim: false })
+        .scroll((app.scroll, 0));
+    f.render_widget(para, area);
+}
+
+fn draw_bar(f: &mut Frame, area: Rect, app: &App) {
+    let line = if app.filtering {
+        Line::from(vec![
+            Span::styled("/", Style::new().add_modifier(Modifier::BOLD)),
+            Span::raw(app.filter.clone()),
+            Span::styled("▏  Enter keeps  Esc clears", dim()),
+        ])
+    } else if let Some(s) = &app.status {
+        Line::from(s.clone())
+    } else if let Some(e) = &app.error {
+        Line::from(Span::styled(e.clone(), health_style(app, Health::Failed)))
+    } else if app.loading.is_some() {
+        Line::from(Span::styled("loading…", dim()))
+    } else {
+        Line::from(Span::styled(
+            "j/k move  Tab pane  Enter open  t tree  e error  n/p turn  y copy  / filter  ? help  q quit",
+            dim(),
+        ))
+    };
+    f.render_widget(Paragraph::new(line), area);
+}
+
+fn draw_help(f: &mut Frame, area: Rect) {
+    let rows = [
+        ("j k / arrows", "move in the focused pane"),
+        ("Tab h l", "switch between the list and the steps"),
+        ("Enter", "open the selected trace"),
+        ("g G", "first, last"),
+        ("t", "run view / full tree"),
+        ("e E", "next, previous error"),
+        ("n p", "next, previous turn of the same session"),
+        ("d u", "scroll the step's payloads"),
+        ("y", "copy the step (steps) or the trace (list)"),
+        ("/", "filter traces by name, id, session, user, tag"),
+        ("r", "reload the list"),
+        ("q Ctrl-C", "quit"),
+    ];
+    let lines: Vec<Line> = rows
+        .iter()
+        .map(|(k, d)| {
+            Line::from(vec![
+                Span::styled(
+                    format!("{k:<14}"),
+                    Style::new().add_modifier(Modifier::BOLD),
+                ),
+                Span::raw(*d),
+            ])
+        })
+        .collect();
+    let w = 66.min(area.width);
+    let h = (lines.len() as u16 + 2).min(area.height);
+    let x = area.x + (area.width - w) / 2;
+    let y = area.y + (area.height - h) / 2;
+    let rect = Rect::new(x, y, w, h);
+    f.render_widget(Clear, rect);
+    f.render_widget(
+        Paragraph::new(lines).block(Block::bordered().title(" keys ")),
+        rect,
+    );
+}
