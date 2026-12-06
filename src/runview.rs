@@ -394,10 +394,26 @@ fn collect_tool_names(v: &Value, out: &mut Vec<String>) {
                     }
                 }
             }
-            if let Some(Value::Array(parts)) = o.get("parts") {
+            // message content blocks (Anthropic `tool_use`, others `function_call`)
+            // and parts (Gemini `functionCall`, or a part with arguments)
+            for key in ["content", "parts"] {
+                let Some(Value::Array(parts)) = o.get(key) else {
+                    continue;
+                };
                 for p in parts {
-                    let is_call = p.get("arguments").is_some() || p.get("args").is_some();
-                    if let (true, Some(n)) = (is_call, p.get("name").and_then(Value::as_str)) {
+                    let ty = p.get("type").and_then(Value::as_str);
+                    let name = if matches!(ty, Some("tool_use" | "function_call" | "tool_call")) {
+                        p.get("name").and_then(Value::as_str)
+                    } else if let Some(fc) =
+                        p.get("functionCall").or_else(|| p.get("function_call"))
+                    {
+                        fc.get("name").and_then(Value::as_str)
+                    } else if p.get("arguments").is_some() || p.get("args").is_some() {
+                        p.get("name").and_then(Value::as_str)
+                    } else {
+                        None
+                    };
+                    if let Some(n) = name {
                         out.push(n.to_string());
                     }
                 }
@@ -676,7 +692,12 @@ pub fn header(trace: &Trace, stats: &TraceStats, rv: &RunView) -> String {
         ));
     }
     if stats.total_cost > 0.0 {
-        first.push(format!("${:.4}", stats.total_cost));
+        // a cost that is absurdly large reads as a number with an exponent, not 300 digits
+        first.push(if stats.total_cost < 1e9 {
+            format!("${:.4}", stats.total_cost)
+        } else {
+            format!("${:.3e}", stats.total_cost)
+        });
     }
     if rv.origins > 0 {
         first.push(format!(

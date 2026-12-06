@@ -54,7 +54,7 @@ pub fn window(obs: &mut Vec<Observation>, cap: usize) -> usize {
         .iter()
         .enumerate()
         .filter(|(_, o)| failed(o) && !carriers.contains(o.id.as_str()))
-        .filter(|(i, o)| !call(o).is_some_and(|k| ok_at.get(&k).is_some_and(|&at| at > head + i)))
+        .filter(|(i, o)| call(o).is_none_or(|k| ok_at.get(&k).is_none_or(|&at| at <= head + i)))
         .take(cap / 4)
         .map(|(_, o)| o.id.clone())
         .collect();
@@ -224,7 +224,11 @@ fn build_children<'a>(
 
             let status = if is_error(obs) {
                 SpanStatus::Error
-            } else if obs.level.as_deref() == Some("WARNING") {
+            } else if obs
+                .level
+                .as_deref()
+                .is_some_and(|l| l.eq_ignore_ascii_case("WARNING"))
+            {
                 SpanStatus::Warning
             } else {
                 SpanStatus::Ok
@@ -263,7 +267,9 @@ fn build_children<'a>(
 }
 
 pub fn is_error(obs: &Observation) -> bool {
-    obs.level.as_deref() == Some("ERROR")
+    obs.level
+        .as_deref()
+        .is_some_and(|l| l.eq_ignore_ascii_case("ERROR"))
 }
 
 fn token_counts(obs: &Observation) -> (Option<u64>, Option<u64>, Option<u64>) {

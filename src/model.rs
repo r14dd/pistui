@@ -39,7 +39,7 @@ pub fn time_key(s: &str) -> (bool, i64, &str) {
 
 impl SpanKind {
     pub fn from_name(name: &str) -> SpanKind {
-        match name {
+        match name.trim().to_uppercase().as_str() {
             "SPAN" => Self::Span,
             "GENERATION" => Self::Generation,
             "EVENT" => Self::Event,
@@ -51,7 +51,7 @@ impl SpanKind {
             "EVALUATOR" => Self::Evaluator,
             "GUARDRAIL" => Self::Guardrail,
             other => {
-                let other = other.trim().to_uppercase();
+                let other = other.to_string();
                 let mut seen = OTHER_KINDS.lock().unwrap_or_else(|e| e.into_inner());
                 let at = match seen.iter().position(|n| *n == other) {
                     Some(at) => at,

@@ -99,7 +99,7 @@ case("two_roots", [R("r1", "first", "AGENT", None, 0, 5), tool("t1", "x", "r1", 
 case("orphans_only", [tool(f"o{i}", "t", f"missing-{i}", i, {}, {"i": i}) for i in range(10)], errors=0, shown=10)
 case("cycle_two", [R("a", "a", "CHAIN", "b", 0, 5), R("b", "b", "CHAIN", "a", 0, 5), tool("t", "x", "a", 1, {}, {"v": 1})])
 case("self_parent", [R("a", "a", "SPAN", "a", 0, 5), tool("t", "x", "a", 1, {}, {"v": 1})])
-case("duplicate_ids", [ROOT(), tool("d", "one", "root", 1, {}, {"v": 1}), tool("d", "two", "root", 2, {}, {"v": 2})])
+case("duplicate_ids", [ROOT(), tool("d", "one", "root", 1, {}, {"v": 1}), tool("d", "two", "root", 2, {}, {"v": 2})], errors=0, contains=["one", "two"])
 case("child_starts_before_parent", [R("p", "parent", "AGENT", None, 10, 5), tool("c", "early_tool", "p", 1, {}, {"v": 1})], errors=0, shown=1)
 case("negative_duration", [ROOT(), tool("t", "back", "root", 5, {}, {"v": 1}, dur=-2)], errors=0, shown=1)
 case("missing_end_time", [ROOT(), tool("t", "open", "root", 5, {}, {"v": 1}, dur=None)], errors=0, shown=1)
@@ -128,7 +128,7 @@ case("failed_wrapper_no_failing_child", [R("root", "run", "AGENT", None, 0, 5, l
 case("three_independent_failures", [ROOT()] + [tool(f"f{i}", f"tool_{i}", "root", 1 + i, {}, "", level="ERROR", status=f"boom {i}") for i in range(3)] + [llm("g", "root", 9, text="partial")],
      errors=3)
 case("everything_fails_500", [ROOT(level="ERROR")] + [tool(f"f{i}", f"t{i % 7}", "root", 1 + i * 0.1, {"i": i}, "", level="ERROR", status=f"e{i}") for i in range(500)], errors=500)
-case("level_lowercase", [ROOT(), tool("t", "x", "root", 1, {}, "", level="error", status="lower")])
+case("level_lowercase", [ROOT(), tool("t", "x", "root", 1, {}, "", level="error", status="lower")], errors=1, contains=["ERROR lower"])
 case("level_debug_and_default_only", [ROOT(level="DEBUG"), tool("t", "x", "root", 1, {}, {"v": 1}, level="DEBUG")], errors=0)
 case("failed_then_other_succeeds_later", [ROOT(), tool("a", "charge", "root", 1, {"c": 1}, "", level="ERROR", status="card declined"), llm("g", "root", 2, text="ok"), tool("b", "email", "root", 3, {"to": "u"}, {"sent": 1})],
      errors=1, retried=0, final="charge")
@@ -146,12 +146,12 @@ case("name_null_and_empty", [ROOT(), {**tool("t1", "x", "root", 1, {}, {"v": 1})
 case("name_10k_chars", [ROOT(), tool("t", "N" * 10000, "root", 1, {}, {"v": 1})], errors=0, shown=1)
 case("model_output_anthropic_blocks", [ROOT(), R("g", "claude", "GENERATION", "root", 1, 0.5, model="claude", inp=J([{"role": "user", "content": "x"}]),
       outp=J({"role": "assistant", "content": [{"type": "text", "text": "checking"}, {"type": "tool_use", "id": "tu1", "name": "get_weather", "input": {"city": "Baku"}}]}))],
-     errors=0, contains=["checking"])
+     errors=0, contains=["checking", "calls get_weather"])
 case("model_output_openai_function", [ROOT(), R("g", "gpt", "GENERATION", "root", 1, 0.5, model="gpt", inp=J([{"role": "user", "content": "x"}]),
       outp=J({"role": "assistant", "content": None, "tool_calls": [{"id": "c1", "type": "function", "function": {"name": "lookup", "arguments": "{\"id\": 1}"}}]}))],
      errors=0, contains=["calls lookup"])
 case("model_output_gemini_parts", [ROOT(), R("g", "gem", "GENERATION", "root", 1, 0.5, model="gem", inp=J({"contents": [{"parts": [{"text": "hi"}]}]}),
-      outp=J({"parts": [{"functionCall": {"name": "search", "args": {"q": 1}}}]}))], errors=0)
+      outp=J({"parts": [{"functionCall": {"name": "search", "args": {"q": 1}}}]}))], errors=0, contains=["calls search"])
 case("model_output_null_or_empty", [ROOT(), R("g1", "g", "GENERATION", "root", 1, 0.5, model="m", inp=J([]), outp=None), R("g2", "g", "GENERATION", "root", 2, 0.5, model="m", outp=J({}))], errors=0, shown=2)
 case("langchain_tool_message_unwrapped", [ROOT(), R("t", "calc", "TOOL", "root", 1, 0.1, inp=J({"x": 2}),
       outp=J({"content": "{\"result\": 4}", "type": "tool", "name": "calc", "tool_call_id": "c1", "status": "success"}))], errors=0, contains=['"result":4'])
@@ -159,8 +159,8 @@ case("tool_result_text_looks_numeric", [ROOT(), R("t", "x", "TOOL", "root", 1, 0
 
 # ---------------------------------------------------------------- metadata
 case("usage_missing", [ROOT(), R("g", "g", "GENERATION", "root", 1, 0.5, model="m", outp=J({"content": "x"}))], errors=0)
-case("usage_odd_values", [ROOT(), R("g", "g", "GENERATION", "root", 1, 0.5, model="m", usage={"input": "many", "output": -5, "total": None, "weird": [1], "huge": 1e30}, outp=J({"content": "x"}))], errors=0)
-case("cost_huge_negative", [ROOT(), R("g", "g", "GENERATION", "root", 1, 0.5, model="m", totalCost=1e300, outp=J({"content": "x"})), R("g2", "g", "GENERATION", "root", 2, 0.5, model="m", totalCost=-1.5, outp=J({"content": "y"}))], errors=0)
+case("usage_odd_values", [ROOT(), R("g", "g", "GENERATION", "root", 1, 0.5, model="m", usage={"input": "many", "output": -5, "total": None, "weird": [1], "huge": 1e30}, outp=J({"content": "x"}))], errors=0, shown=1, contains=["\"x\""])
+case("cost_huge_negative", [ROOT(), R("g", "g", "GENERATION", "root", 1, 0.5, model="m", totalCost=1e300, outp=J({"content": "x"})), R("g2", "g", "GENERATION", "root", 2, 0.5, model="m", totalCost=-1.5, outp=J({"content": "y"}))], errors=0, shown=2, contains=["e300"])
 case("model_null_on_generation", [ROOT(), R("g", "g", "GENERATION", "root", 1, 0.5, model=None, outp=J({"content": "x"}))], errors=0)
 case("tags_user_session_null", [ROOT(), {**tool("t", "x", "root", 1, {}, {"v": 1}), "tags": None, "userId": None, "sessionId": None}], errors=0)
 case("timestamps_mixed_precision", [R("root", "run", "AGENT", None, 0, 9), {**tool("a", "first", "root", 1, {}, {"v": 1}), "startTime": "2026-12-06T09:00:01Z"},
@@ -175,7 +175,7 @@ case("timestamps_extreme", [ROOT(), {**tool("a", "old", "root", 1, {}, {"v": 1})
 case("all_known_kinds", [ROOT()] + [R(f"k{i}", f"as_{k}", k, "root", 1 + i, 0.1, inp=J({"i": i}), outp=J({"o": i})) for i, k in enumerate(
     ["SPAN", "EVENT", "GENERATION", "AGENT", "TOOL", "CHAIN", "RETRIEVER", "EVALUATOR", "EMBEDDING", "GUARDRAIL"])], errors=0)
 case("unknown_kinds_40_distinct", [ROOT()] + [R(f"u{i}", f"step{i}", f"KIND_{i}", "root", 1 + i * 0.1, 0.05, inp=J({"i": i}), outp=J({"o": i})) for i in range(40)], errors=0, shown=40, contains=["step39 (KIND_39)"])
-case("kind_lowercase", [ROOT(), R("g", "g", "generation", "root", 1, 0.5, model="m", outp=J({"content": "x"}))], errors=0)
+case("kind_lowercase", [ROOT(), R("g", "g", "generation", "root", 1, 0.5, model="m", outp=J({"content": "x"}))], errors=0, contains=["MODEL"], absent=["(GENERATION)"])
 
 # ---------------------------------------------------------------- hostile
 EVIL = "\x1b[2J\x1b[H\x1b]0;owned\x07\x07 ‮⁦reversed⁩ \x9b31m c1 \x00nul \r carriage   line-sep"
