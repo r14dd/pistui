@@ -71,6 +71,7 @@ pub fn exit_code(e: &anyhow::Error) -> ExitCode {
         Some(ModelError::NotFound(_)) => 6,
         Some(ModelError::RateLimit | ModelError::Upstream(_) | ModelError::Parse(_)) => 5,
         Some(ModelError::Explain(_)) => 1,
+        Some(ModelError::File(_)) => 2,
         None if e.to_string().starts_with("set LANGFUSE_") => 3,
         None => 2,
     };

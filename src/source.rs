@@ -139,17 +139,17 @@ impl FileSource {
     /// from `/v2/observations`: `{"observations": [...], "scores": [...]}`.
     pub fn load(path: &Path) -> Result<Self> {
         let text = std::fs::read_to_string(path)
-            .map_err(|e| Error::Parse(format!("cannot read {}: {e}", path.display())))?;
-        Self::parse(&text)
+            .map_err(|e| Error::File(format!("cannot read {}: {e}", path.display())))?;
+        Self::parse(text.trim_start_matches('\u{feff}'))
     }
 
     pub fn parse(text: &str) -> Result<Self> {
         let file: TraceFile = serde_json::from_str(text)
-            .map_err(|e| Error::Parse(format!("not a trace file: {e}")))?;
+            .map_err(|e| Error::File(format!("not a trace file: {e}")))?;
         let trace = v2::trace_from_rows(&file.observations, true)
-            .ok_or_else(|| Error::Parse("the file has no observations".into()))?;
+            .ok_or_else(|| Error::File("the file has no observations".into()))?;
         if file.observations.iter().any(|r| r.trace_id != trace.id) {
-            return Err(Error::Parse("the file holds more than one trace".into()));
+            return Err(Error::File("the file holds more than one trace".into()));
         }
         let scores = file
             .scores

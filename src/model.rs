@@ -24,8 +24,18 @@ pub enum SpanKind {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct OtherKind(u8);
 
-const MAX_OTHER_KINDS: usize = 32;
+const MAX_OTHER_KINDS: usize = 255;
 static OTHER_KINDS: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
+
+/// A timestamp as something that sorts by when it happened, not by its text:
+/// `…:01Z` is before `…:01.5Z`, and `+04:00` is not `Z`. One that does not parse
+/// sorts after every one that does, by its text.
+pub fn time_key(s: &str) -> (bool, i64, &str) {
+    match chrono::DateTime::parse_from_rfc3339(s) {
+        Ok(t) => (false, t.timestamp_nanos_opt().unwrap_or(i64::MAX), ""),
+        Err(_) => (true, 0, s),
+    }
+}
 
 impl SpanKind {
     pub fn from_name(name: &str) -> SpanKind {
@@ -49,8 +59,8 @@ impl SpanKind {
                         seen.push(other);
                         seen.len() - 1
                     }
-                    // past the table: all further new kinds share the last name
-                    None => MAX_OTHER_KINDS - 1,
+                    // past the table: further new kinds read as UNKNOWN
+                    None => MAX_OTHER_KINDS,
                 };
                 Self::Other(OtherKind(at as u8))
             }
@@ -278,6 +288,10 @@ pub enum Error {
 
     #[error("failed to parse response: {0}")]
     Parse(String),
+
+    /// A saved trace file that cannot be used: a usage error, not a server one.
+    #[error("{0}")]
+    File(String),
 
     #[error("authentication failed (check your Langfuse keys)")]
     Auth,

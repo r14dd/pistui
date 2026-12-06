@@ -1,6 +1,8 @@
 use std::collections::{HashMap, HashSet};
 
-use crate::model::{ModelStats, Observation, Score, SpanKind, SpanNode, SpanStatus, TraceStats};
+use crate::model::{
+    ModelStats, Observation, Score, SpanKind, SpanNode, SpanStatus, TraceStats, time_key,
+};
 
 /// Keeps at most `cap` rows: the earliest half and the latest half by start
 /// time, since a run that fails usually fails at its end. Returns how many rows
@@ -9,7 +11,7 @@ pub fn window(obs: &mut Vec<Observation>, cap: usize) -> usize {
     if obs.len() <= cap {
         return 0;
     }
-    obs.sort_by(|a, b| a.start_time.cmp(&b.start_time));
+    obs.sort_by(|a, b| time_key(&a.start_time).cmp(&time_key(&b.start_time)));
     let head = cap / 2;
     let tail_start = obs.len() - (cap - head);
     // A failure in the middle must not vanish with it: keep the deepest failed
@@ -44,16 +46,22 @@ pub fn window(obs: &mut Vec<Observation>, cap: usize) -> usize {
 pub fn build_tree(observations: &[Observation], scores: &[Score]) -> (Vec<SpanNode>, TraceStats) {
     let obs_ids: HashSet<&str> = observations.iter().map(|o| o.id.as_str()).collect();
 
+    // A parent link that loops back (a row that is its own ancestor) would hide
+    // the whole loop from the tree. Cut one link per loop, so its rows surface as a root.
+    let cut = cycle_cuts(observations, &obs_ids);
+
     let mut children_map: HashMap<Option<&str>, Vec<&Observation>> = HashMap::new();
     for obs in observations {
-        children_map
-            .entry(obs.parent_observation_id.as_deref())
-            .or_default()
-            .push(obs);
+        let parent = if cut.contains(obs.id.as_str()) {
+            None
+        } else {
+            obs.parent_observation_id.as_deref()
+        };
+        children_map.entry(parent).or_default().push(obs);
     }
 
     for group in children_map.values_mut() {
-        group.sort_by(|a, b| a.start_time.cmp(&b.start_time));
+        group.sort_by(|a, b| time_key(&a.start_time).cmp(&time_key(&b.start_time)));
     }
 
     let mut score_map: HashMap<&str, Vec<&Score>> = HashMap::new();
@@ -75,11 +83,43 @@ pub fn build_tree(observations: &[Observation], scores: &[Score]) -> (Vec<SpanNo
         }
     }
 
-    roots.sort_by(|a, b| a.start_time.cmp(&b.start_time));
+    roots.sort_by(|a, b| time_key(&a.start_time).cmp(&time_key(&b.start_time)));
 
     let mut stats = compute_stats(&roots, observations);
     stats.orphan_count = orphan_count;
     (roots, stats)
+}
+
+/// The rows whose parent link closes a loop.
+fn cycle_cuts<'a>(observations: &'a [Observation], ids: &HashSet<&str>) -> HashSet<&'a str> {
+    let parent_of: HashMap<&str, &str> = observations
+        .iter()
+        .filter_map(|o| Some((o.id.as_str(), o.parent_observation_id.as_deref()?)))
+        .filter(|(_, p)| ids.contains(p))
+        .collect();
+    let mut cut = HashSet::new();
+    let mut settled: HashSet<&str> = HashSet::new();
+    for o in observations {
+        let mut path: Vec<&str> = Vec::new();
+        let mut cur = o.id.as_str();
+        loop {
+            if settled.contains(cur) || cut.contains(cur) {
+                break;
+            }
+            if path.contains(&cur) {
+                // `path` ends in the row whose parent is `cur`: that link closes the loop
+                cut.insert(*path.last().unwrap_or(&cur));
+                break;
+            }
+            path.push(cur);
+            match parent_of.get(cur) {
+                Some(p) => cur = p,
+                None => break,
+            }
+        }
+        settled.extend(path);
+    }
+    cut
 }
 
 fn build_children<'a>(
@@ -251,7 +291,11 @@ fn compute_stats(roots: &[SpanNode], observations: &[Observation]) -> TraceStats
 }
 
 fn earliest_start(observations: &[Observation]) -> Option<String> {
-    observations.iter().map(|o| &o.start_time).min().cloned()
+    observations
+        .iter()
+        .map(|o| &o.start_time)
+        .min_by_key(|t| time_key(t))
+        .cloned()
 }
 
 fn latest_end(observations: &[Observation]) -> Option<String> {

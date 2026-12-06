@@ -45,23 +45,24 @@ session monster-session  user user-monster  tags synthetic,monster
 38  MODEL  [worker_7]  gpt-4.1  "shard 7 done — résumé ✓"  2.5s  3811/43
 39  MODEL  [worker_8]  gpt-4.1  calls fetch_shard  1.5s  6560/88
 40  TOOL   orphan_tool  {} -> {"o":1}  100ms
-41  TOOL   [worker_8]  no_end  {"a":1}
-42  TOOL   [worker_8]  backwards  {"a":1} -> {"a":1}  <1ms
-43  MODEL  [worker_8]  gpt-4.1  "shard 8 done"  2.5s  4372/234
-44  MODEL  [worker_9]  claude-sonnet-5-5  calls fetch_shard  1.5s  3181/296
-45  TOOL   [worker_9]  fetch_shard  {"shard":9,"page":1} -> {"rows":2}  300ms
-46  TOOL   [worker_9]  empty_strings  100ms
-47  MODEL  [worker_9]  gpt-4.1  "shard 9 done — résumé ✓"  2.5s  6676/177
-48  MODEL  [worker_10]  gpt-4.1  calls fetch_shard  1.5s  6589/369
-49  TOOL   [worker_10]  fetch_shard  {"shard":10,"page":1}  RETRIED ok after 429 Too Many Requests  200ms
+41  STEP   self_parent  100ms
+42  TOOL   [worker_8]  no_end  {"a":1}
+43  TOOL   [worker_8]  backwards  {"a":1} -> {"a":1}  <1ms
+44  MODEL  [worker_8]  gpt-4.1  "shard 8 done"  2.5s  4372/234
+45  MODEL  [worker_9]  claude-sonnet-5-5  calls fetch_shard  1.5s  3181/296
+46  TOOL   [worker_9]  fetch_shard  {"shard":9,"page":1} -> {"rows":2}  300ms
+47  TOOL   [worker_9]  empty_strings  100ms
+48  MODEL  [worker_9]  gpt-4.1  "shard 9 done — résumé ✓"  2.5s  6676/177
+49  MODEL  [worker_10]  gpt-4.1  calls fetch_shard  1.5s  6589/369
 50  TOOL   [worker_10]  fetch_shard  {"shard":10,"page":1}  RETRIED ok after 429 Too Many Requests  200ms
-51  TOOL   [worker_10]  fetch_shard  {"shard":10,"page":1} -> {"rows":3}  400ms
-52  MODEL  [worker_10]  gpt-4.1  "shard 10 done"  2.5s  3480/72
-53  MODEL  [worker_11]  gpt-4.1  calls fetch_shard  1.5s  6764/312
-54  TOOL   [worker_11]  fetch_shard  {"shard":11,"page":1} -> {"rows":[{"id":0,"blob":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx… (+3.0 kB)  900ms
-55  MODEL  [worker_11]  gpt-4.1  "shard 11 done — résumé ✓"  2.5s  7233/116
-56  MODEL  [aggregator]  gpt-4.1  calls escalate  3.0s  5050/69
-57  TOOL   [aggregator]  escalate  {"to":"oncall"}  ERROR PagerDuty 403: integration key revoked  1.0s
+51  TOOL   [worker_10]  fetch_shard  {"shard":10,"page":1}  RETRIED ok after 429 Too Many Requests  200ms
+52  TOOL   [worker_10]  fetch_shard  {"shard":10,"page":1} -> {"rows":3}  400ms
+53  MODEL  [worker_10]  gpt-4.1  "shard 10 done"  2.5s  3480/72
+54  MODEL  [worker_11]  gpt-4.1  calls fetch_shard  1.5s  6764/312
+55  TOOL   [worker_11]  fetch_shard  {"shard":11,"page":1} -> {"rows":[{"id":0,"blob":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx… (+3.0 kB)  900ms
+56  MODEL  [worker_11]  gpt-4.1  "shard 11 done — résumé ✓"  2.5s  7233/116
+57  MODEL  [aggregator]  gpt-4.1  calls escalate  3.0s  5050/69
+58  TOOL   [aggregator]  escalate  {"to":"oncall"}  ERROR PagerDuty 403: integration key revoked  1.0s
 
 69 wrapper steps hidden (--tree shows them)
-next: pistui get feedfacefeedfacefeedfacefeedface --step 57
+next: pistui get feedfacefeedfacefeedfacefeedface --step 58

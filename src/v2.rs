@@ -188,11 +188,13 @@ impl Row {
 /// the sum of its rows' costs, which is only right when every row of the trace
 /// is present.
 pub fn trace_from_rows(rows: &[Row], sum_cost: bool) -> Option<Trace> {
-    let first = rows.iter().min_by(|a, b| a.start_time.cmp(&b.start_time))?;
+    let first = rows
+        .iter()
+        .min_by_key(|r| crate::model::time_key(&r.start_time))?;
     let root = rows
         .iter()
         .filter(|r| r.parent().is_none())
-        .min_by(|a, b| a.start_time.cmp(&b.start_time))
+        .min_by_key(|r| crate::model::time_key(&r.start_time))
         .unwrap_or(first);
     let cost = sum_cost
         .then(|| rows.iter().filter_map(|r| r.total_cost).sum::<f64>())

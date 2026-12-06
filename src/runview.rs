@@ -179,7 +179,10 @@ pub fn build(tree: &[SpanNode]) -> RunView {
     // parent is missing, or a branch that ran in parallel, still lands where
     // it happened. Equal start times keep tree order.
     let mut order: Vec<usize> = (0..steps.len()).filter(|&i| steps[i].n.is_some()).collect();
-    order.sort_by(|&a, &b| steps[a].start_time.cmp(&steps[b].start_time));
+    order.sort_by_cached_key(|&i| {
+        let (bad, nanos, text) = crate::model::time_key(&steps[i].start_time);
+        (bad, nanos, text.to_string())
+    });
     for (rank, &i) in order.iter().enumerate() {
         steps[i].n = Some(rank + 1);
     }
@@ -524,7 +527,7 @@ pub fn clean(s: &str) -> String {
     s.chars()
         .map(|c| {
             // control codes, and the bidi overrides that make text read as something else
-            let bidi = matches!(c, '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}');
+            let bidi = matches!(c, '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}' | '\u{2028}' | '\u{2029}');
             if (c.is_control() && c != '\n' && c != '\t') || bidi {
                 '\u{fffd}'
             } else {
