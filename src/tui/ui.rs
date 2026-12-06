@@ -122,7 +122,10 @@ fn draw_list(f: &mut Frame, area: Rect, app: &mut App) {
             if t.level.as_deref() == Some("ERROR") {
                 spans.push(Span::styled(" !", health_style(app, Health::Failed)));
             }
-            ListItem::new(Line::from(spans))
+            ListItem::new(clip_line(
+                Line::from(spans),
+                area.width.saturating_sub(2) as usize,
+            ))
         })
         .collect();
     let title = if app.filter.is_empty() {
@@ -135,6 +138,32 @@ fn draw_list(f: &mut Frame, area: Rect, app: &mut App) {
         .block(block)
         .highlight_style(Style::new().add_modifier(Modifier::REVERSED));
     f.render_stateful_widget(list, area, &mut app.list_state);
+}
+
+/// Cut a line to `width` columns and end it with `…` when something was dropped.
+fn clip_line(line: Line<'static>, width: usize) -> Line<'static> {
+    let total: usize = line.spans.iter().map(|s| s.content.chars().count()).sum();
+    if total <= width || width == 0 {
+        return line;
+    }
+    let mut left = width - 1;
+    let mut spans = Vec::new();
+    for s in line.spans {
+        if left == 0 {
+            break;
+        }
+        let n = s.content.chars().count();
+        if n <= left {
+            left -= n;
+            spans.push(s);
+        } else {
+            let part: String = s.content.chars().take(left).collect();
+            spans.push(Span::styled(part, s.style));
+            left = 0;
+        }
+    }
+    spans.push(Span::raw("…"));
+    Line::from(spans)
 }
 
 fn step_line(app: &App, s: &Step, tree: bool) -> Line<'static> {
@@ -227,7 +256,12 @@ fn draw_steps(f: &mut Frame, area: Rect, app: &mut App) {
     let steps = app.displayed_steps();
     let items: Vec<ListItem> = steps
         .iter()
-        .map(|s| ListItem::new(step_line(app, s, tree)))
+        .map(|s| {
+            ListItem::new(clip_line(
+                step_line(app, s, tree),
+                area.width.saturating_sub(2) as usize,
+            ))
+        })
         .collect();
     let list = List::new(items)
         .block(block)

@@ -3,11 +3,11 @@ source: tests/tui.rs
 expression: "screen(&mut app, w, h)"
 ---
 ┌ traces (1) ──────────────────┐┏ support-agent  226/109 tok  1 error  9 hidden┓┏ step ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
-│12-06 01:00:00 trace a        │┃ 1 MODEL scripted-gpt-4.1  3ms  calls lookup_o┃┃step 4  TOOL  issue_refund            ┃
-│                              │┃ 2 TOOL  lookup_order  1ms  {"order_id":"A-100┃┃ERROR 403 Forbidden: refunds above    ┃
-│                              │┃ 3 MODEL scripted-gpt-4.1  1ms  calls issue_re┃┃100.00 need manager approval          ┃
-│                              │┃ 4 TOOL  issue_refund  ERROR 403 Forbidden: re┃┃1ms                                   ┃
-│                              │┃ 5 MODEL scripted-gpt-4.1  1ms  "The refund ne┃┃                                      ┃
+│12-06 01:00:00 trace a        │┃ 1 MODEL scripted-gpt-4.1  3ms  calls lookup_…┃┃step 4  TOOL  issue_refund            ┃
+│                              │┃ 2 TOOL  lookup_order  1ms  {"order_id":"A-10…┃┃ERROR 403 Forbidden: refunds above    ┃
+│                              │┃ 3 MODEL scripted-gpt-4.1  1ms  calls issue_r…┃┃100.00 need manager approval          ┃
+│                              │┃ 4 TOOL  issue_refund  ERROR 403 Forbidden: r…┃┃1ms                                   ┃
+│                              │┃ 5 MODEL scripted-gpt-4.1  1ms  "The refund n…┃┃                                      ┃
 │                              │┃                                              ┃┃input                                 ┃
 │                              │┃                                              ┃┃{                                     ┃
 │                              │┃                                              ┃┃  "order_id": "A-1002",               ┃

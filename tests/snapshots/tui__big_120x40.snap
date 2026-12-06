@@ -3,42 +3,42 @@ source: tests/tui.rs
 expression: "screen(&mut app, w, h)"
 ---
 ┌ traces (1) ──────────────────┐┏ support-agent  8299/866 tok  75 hidden ━━━━━━┓┏ step ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
-│12-06 01:00:00 trace a        │┃ 1 MODEL scripted-gpt-4.1  1ms  calls lookup_o┃┃step 1  MODEL  ScriptedModel          ┃
-│                              │┃ 2 TOOL  lookup_order  1ms  {"order_id":"A-100┃┃scripted-gpt-4.1                      ┃
-│                              │┃ 3 MODEL scripted-gpt-4.1  1ms  calls lookup_o┃┃1ms  51 in / 35 out                   ┃
-│                              │┃ 4 TOOL  lookup_order  1ms  {"order_id":"A-100┃┃                                      ┃
-│                              │┃ 5 MODEL scripted-gpt-4.1  <1ms  calls lookup_┃┃input                                 ┃
-│                              │┃ 6 TOOL  lookup_order  1ms  {"order_id":"A-100┃┃[                                     ┃
-│                              │┃ 7 MODEL scripted-gpt-4.1  1ms  calls lookup_o┃┃  {                                   ┃
-│                              │┃ 8 TOOL  lookup_order  1ms  {"order_id":"A-100┃┃    "role": "user",                   ┃
-│                              │┃ 9 MODEL scripted-gpt-4.1  1ms  calls lookup_o┃┃    "content": "Audit all my orders,  ┃
-│                              │┃10 TOOL  lookup_order  1ms  {"order_id":"A-100┃┃check each one repeatedly."           ┃
-│                              │┃11 MODEL scripted-gpt-4.1  <1ms  calls lookup_┃┃  }                                   ┃
-│                              │┃12 TOOL  lookup_order  1ms  {"order_id":"A-100┃┃]                                     ┃
-│                              │┃13 MODEL scripted-gpt-4.1  1ms  calls lookup_o┃┃                                      ┃
-│                              │┃14 TOOL  lookup_order  1ms  {"order_id":"A-100┃┃output                                ┃
-│                              │┃15 MODEL scripted-gpt-4.1  <1ms  calls lookup_┃┃{                                     ┃
-│                              │┃16 TOOL  lookup_order  1ms  {"order_id":"A-100┃┃  "role": "assistant",                ┃
-│                              │┃17 MODEL scripted-gpt-4.1  1ms  calls lookup_o┃┃  "content": "",                      ┃
-│                              │┃18 TOOL  lookup_order  1ms  {"order_id":"A-100┃┃  "tool_calls": [                     ┃
-│                              │┃19 MODEL scripted-gpt-4.1  1ms  calls lookup_o┃┃    {                                 ┃
-│                              │┃20 TOOL  lookup_order  1ms  {"order_id":"A-100┃┃      "name": "lookup_order",         ┃
-│                              │┃21 MODEL scripted-gpt-4.1  1ms  calls lookup_o┃┃      "args": {                       ┃
-│                              │┃22 TOOL  lookup_order  1ms  {"order_id":"A-100┃┃        "order_id": "A-1001"          ┃
-│                              │┃23 MODEL scripted-gpt-4.1  1ms  calls lookup_o┃┃      },                              ┃
-│                              │┃24 TOOL  lookup_order  1ms  {"order_id":"A-100┃┃      "id": "call_eea444c3",          ┃
-│                              │┃25 MODEL scripted-gpt-4.1  1ms  calls lookup_o┃┃      "type": "tool_call"             ┃
-│                              │┃26 TOOL  lookup_order  1ms  {"order_id":"A-100┃┃    }                                 ┃
-│                              │┃27 MODEL scripted-gpt-4.1  1ms  calls lookup_o┃┃  ]                                   ┃
-│                              │┃28 TOOL  lookup_order  1ms  {"order_id":"A-100┃┃}                                     ┃
-│                              │┃29 MODEL scripted-gpt-4.1  1ms  calls lookup_o┃┃                                      ┃
-│                              │┃30 TOOL  lookup_order  2ms  {"order_id":"A-100┃┃                                      ┃
-│                              │┃31 MODEL scripted-gpt-4.1  1ms  calls lookup_o┃┃                                      ┃
-│                              │┃32 TOOL  lookup_order  1ms  {"order_id":"A-100┃┃                                      ┃
-│                              │┃33 MODEL scripted-gpt-4.1  2ms  calls lookup_o┃┃                                      ┃
-│                              │┃34 TOOL  lookup_order  2ms  {"order_id":"A-100┃┃                                      ┃
-│                              │┃35 MODEL scripted-gpt-4.1  1ms  calls lookup_o┃┃                                      ┃
-│                              │┃36 TOOL  lookup_order  1ms  {"order_id":"A-100┃┃                                      ┃
-│                              │┃37 MODEL scripted-gpt-4.1  2ms  calls lookup_o┃┃                                      ┃
+│12-06 01:00:00 trace a        │┃ 1 MODEL scripted-gpt-4.1  1ms  calls lookup_…┃┃step 1  MODEL  ScriptedModel          ┃
+│                              │┃ 2 TOOL  lookup_order  1ms  {"order_id":"A-10…┃┃scripted-gpt-4.1                      ┃
+│                              │┃ 3 MODEL scripted-gpt-4.1  1ms  calls lookup_…┃┃1ms  51 in / 35 out                   ┃
+│                              │┃ 4 TOOL  lookup_order  1ms  {"order_id":"A-10…┃┃                                      ┃
+│                              │┃ 5 MODEL scripted-gpt-4.1  <1ms  calls lookup…┃┃input                                 ┃
+│                              │┃ 6 TOOL  lookup_order  1ms  {"order_id":"A-10…┃┃[                                     ┃
+│                              │┃ 7 MODEL scripted-gpt-4.1  1ms  calls lookup_…┃┃  {                                   ┃
+│                              │┃ 8 TOOL  lookup_order  1ms  {"order_id":"A-10…┃┃    "role": "user",                   ┃
+│                              │┃ 9 MODEL scripted-gpt-4.1  1ms  calls lookup_…┃┃    "content": "Audit all my orders,  ┃
+│                              │┃10 TOOL  lookup_order  1ms  {"order_id":"A-10…┃┃check each one repeatedly."           ┃
+│                              │┃11 MODEL scripted-gpt-4.1  <1ms  calls lookup…┃┃  }                                   ┃
+│                              │┃12 TOOL  lookup_order  1ms  {"order_id":"A-10…┃┃]                                     ┃
+│                              │┃13 MODEL scripted-gpt-4.1  1ms  calls lookup_…┃┃                                      ┃
+│                              │┃14 TOOL  lookup_order  1ms  {"order_id":"A-10…┃┃output                                ┃
+│                              │┃15 MODEL scripted-gpt-4.1  <1ms  calls lookup…┃┃{                                     ┃
+│                              │┃16 TOOL  lookup_order  1ms  {"order_id":"A-10…┃┃  "role": "assistant",                ┃
+│                              │┃17 MODEL scripted-gpt-4.1  1ms  calls lookup_…┃┃  "content": "",                      ┃
+│                              │┃18 TOOL  lookup_order  1ms  {"order_id":"A-10…┃┃  "tool_calls": [                     ┃
+│                              │┃19 MODEL scripted-gpt-4.1  1ms  calls lookup_…┃┃    {                                 ┃
+│                              │┃20 TOOL  lookup_order  1ms  {"order_id":"A-10…┃┃      "name": "lookup_order",         ┃
+│                              │┃21 MODEL scripted-gpt-4.1  1ms  calls lookup_…┃┃      "args": {                       ┃
+│                              │┃22 TOOL  lookup_order  1ms  {"order_id":"A-10…┃┃        "order_id": "A-1001"          ┃
+│                              │┃23 MODEL scripted-gpt-4.1  1ms  calls lookup_…┃┃      },                              ┃
+│                              │┃24 TOOL  lookup_order  1ms  {"order_id":"A-10…┃┃      "id": "call_eea444c3",          ┃
+│                              │┃25 MODEL scripted-gpt-4.1  1ms  calls lookup_…┃┃      "type": "tool_call"             ┃
+│                              │┃26 TOOL  lookup_order  1ms  {"order_id":"A-10…┃┃    }                                 ┃
+│                              │┃27 MODEL scripted-gpt-4.1  1ms  calls lookup_…┃┃  ]                                   ┃
+│                              │┃28 TOOL  lookup_order  1ms  {"order_id":"A-10…┃┃}                                     ┃
+│                              │┃29 MODEL scripted-gpt-4.1  1ms  calls lookup_…┃┃                                      ┃
+│                              │┃30 TOOL  lookup_order  2ms  {"order_id":"A-10…┃┃                                      ┃
+│                              │┃31 MODEL scripted-gpt-4.1  1ms  calls lookup_…┃┃                                      ┃
+│                              │┃32 TOOL  lookup_order  1ms  {"order_id":"A-10…┃┃                                      ┃
+│                              │┃33 MODEL scripted-gpt-4.1  2ms  calls lookup_…┃┃                                      ┃
+│                              │┃34 TOOL  lookup_order  2ms  {"order_id":"A-10…┃┃                                      ┃
+│                              │┃35 MODEL scripted-gpt-4.1  1ms  calls lookup_…┃┃                                      ┃
+│                              │┃36 TOOL  lookup_order  1ms  {"order_id":"A-10…┃┃                                      ┃
+│                              │┃37 MODEL scripted-gpt-4.1  2ms  calls lookup_…┃┃                                      ┃
 └──────────────────────────────┘┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
 j/k move  Tab pane  Enter open  t tree  e error  n/p turn  y copy  / filter  ? help  q quit
