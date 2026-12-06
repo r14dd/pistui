@@ -161,13 +161,7 @@ fn json_run(
             });
             if opts.full {
                 step["input"] = json!(s.input);
-                step["output"] = json!(s.output.as_ref().map(|v| {
-                    if s.kind == runview::StepKind::Tool {
-                        runview::unwrap_tool_result(v)
-                    } else {
-                        v.clone()
-                    }
-                }));
+                step["output"] = json!(s.output);
             }
             step
         })

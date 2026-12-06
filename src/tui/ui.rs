@@ -316,14 +316,7 @@ fn detail_text(app: &App) -> Text<'static> {
     lines.push(Line::raw(""));
     payload_lines("input", &step.input, &mut lines);
     lines.push(Line::raw(""));
-    let output = step.output.as_ref().map(|v| {
-        if step.kind == StepKind::Tool {
-            runview::unwrap_tool_result(v)
-        } else {
-            v.clone()
-        }
-    });
-    payload_lines("output", &output, &mut lines);
+    payload_lines("output", &step.output, &mut lines);
     Text::from(lines)
 }
 

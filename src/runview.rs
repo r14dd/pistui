@@ -229,7 +229,14 @@ fn walk(nodes: &[SpanNode], depth: usize, out: &mut Vec<Step>) {
             health,
             message: failure_message(node, health, warn).map(|m| clean_line(&m)),
             input: node.input.clone(),
-            output: node.output.clone(),
+            // a tool's result, not the framework's message object around it
+            output: node.output.as_ref().map(|o| {
+                if kind == StepKind::Tool {
+                    unwrap_tool_result(o)
+                } else {
+                    o.clone()
+                }
+            }),
             metadata: node.metadata.clone(),
         });
         walk(&node.children, depth + 1, out);
@@ -431,10 +438,7 @@ pub fn summary(step: &Step) -> String {
         }
         StepKind::Tool => {
             let args = step.input.as_ref().map(compact).unwrap_or_default();
-            let result = step
-                .output
-                .as_ref()
-                .map(|o| compact(&unwrap_tool_result(o)));
+            let result = step.output.as_ref().map(compact);
             match result {
                 Some(r) => format!("{args} -> {r}"),
                 None => args,
@@ -660,14 +664,7 @@ pub fn render_step(step: &Step) -> String {
             step.tokens_out.unwrap_or(0)
         ));
     }
-    let output = step.output.as_ref().map(|v| {
-        if step.kind == StepKind::Tool {
-            unwrap_tool_result(v)
-        } else {
-            v.clone()
-        }
-    });
-    for (label, v) in [("input", &step.input), ("output", &output)] {
+    for (label, v) in [("input", &step.input), ("output", &step.output)] {
         match v {
             Some(v) => {
                 let pretty = serde_json::to_string_pretty(v).unwrap_or_default();
@@ -848,18 +845,25 @@ mod tests {
 
     #[test]
     fn tool_output_is_shown_as_its_result_not_the_message_wrapper() {
-        let (_, _, rv) = load("tool_error");
-        let mut step = rv.by_number(4).unwrap().clone();
-        step.kind = StepKind::Tool;
-        step.output = Some(serde_json::json!({
-            "content": "{\"status\": \"processing\"}",
-            "additional_kwargs": {},
-            "type": "tool",
-            "tool_call_id": "c1"
-        }));
-        let text = render_step(&step);
+        let wrapped = r#"{\"content\":\"{\\\"status\\\":\\\"processing\\\"}\",\"additional_kwargs\":{},\"type\":\"tool\",\"tool_call_id\":\"c1\"}"#;
+        let json = format!(
+            r#"{{"trace":{{"id":"t","name":"x","timestamp":"2026-12-06T00:00:00Z"}},"observations":[
+            {{"id":"r","traceId":"t","type":"SPAN","name":"root","startTime":"2026-12-06T00:00:00Z","endTime":"2026-12-06T00:00:01Z"}},
+            {{"id":"g","traceId":"t","type":"TOOL","name":"lookup","startTime":"2026-12-06T00:00:00Z","endTime":"2026-12-06T00:00:01Z","parentObservationId":"r","input":"{{}}","output":"{wrapped}"}}]}}"#
+        );
+        let dir = std::env::temp_dir().join(format!("pistui-tool-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let p = dir.join("t.json");
+        std::fs::write(&p, json).unwrap();
+        let (_, obs, scores) = FileSource::load(&p).unwrap().parts();
+        std::fs::remove_dir_all(&dir).ok();
+        let (tree, _) = parser::build_tree(&obs, &scores);
+        let rv = build(&tree);
+        let step = rv.visible().find(|s| s.name == "lookup").unwrap();
+        let text = render_step(step);
         assert!(text.contains("\"status\": \"processing\""), "{text}");
         assert!(!text.contains("additional_kwargs"), "{text}");
+        assert!(summary(step).contains("processing"));
     }
 
     #[test]

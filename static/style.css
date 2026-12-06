@@ -610,6 +610,14 @@ main {
   box-shadow: 0 0 12px rgba(232, 167, 53, 0.4);
 }
 
+.node-status-warning {
+  color: #e8a735;
+}
+
+.waterfall-bar.warning {
+  background: #e8a735;
+}
+
 .waterfall-bar.error {
   background: linear-gradient(135deg, var(--status-error), #c03030);
   box-shadow: 0 0 8px var(--status-error-glow);

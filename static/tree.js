@@ -257,6 +257,7 @@
 
     var nameEl = el('span', 'node-name', node.name);
     if (node.status === 'error') nameEl.classList.add('node-status-error');
+    if (node.status === 'warning') nameEl.classList.add('node-status-warning');
     row.appendChild(nameEl);
 
     var copySpan = el('span', 'copy-span-id', '⎘');
@@ -367,6 +368,8 @@
 
     if (node.status === 'error') {
       bar.classList.add('error');
+    } else if (node.status === 'warning') {
+      bar.classList.add('warning');
     }
 
     var tip = node.name;

@@ -45,7 +45,7 @@ trace db9902e7bdee67af4dd47931c0601f67  support-agent  22ms  226 in / 109 out  1
  5  MODEL  scripted-gpt-4.1  "The refund needs manager approval..."  1ms  101/39
 ```
 
-`get` flags: `--step N`, `--tree`, `--errors`, `--full`, `--json`, `--budget CHARS`. `ls` flags: `--since`, `--name`, `--session`, `--user`, `--tag`, `--errors`, `--limit`, `--json`. Output goes to stdout and messages to stderr. Exit codes: 2 bad request, 3 credentials, 4 network, 5 server error, 6 not found.
+`get` flags: `--step N`, `--tree`, `--errors` (failed and WARNING steps with their parents), `--full`, `--json`, `--budget CHARS`. `ls` flags: `--since`, `--name`, `--session`, `--user`, `--tag`, `--errors` (ERROR-level traces only), `--limit`, `--json`. Output goes to stdout and messages to stderr. Exit codes: 2 bad request, 3 credentials, 4 network, 5 server error, 6 not found.
 
 In the terminal UI press `?` for the keys. Colour carries meaning only (red failed, yellow warning) and `NO_COLOR` turns it off.
 
