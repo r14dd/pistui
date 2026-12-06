@@ -23,6 +23,6 @@ Needs `LANGFUSE_HOST`, `LANGFUSE_PUBLIC_KEY` and `LANGFUSE_SECRET_KEY` in the en
 
 Other questions start from `pistui get <id>`: the run with tokens, cost and duration per step. Add `--tree` for every nested span and `--full` for uncut payloads. Payloads are cut by default and every cut says how much was dropped, so ask for `--step N` when a cut hides what you need. The last line of the output names a next command.
 
-`output: none recorded` means the agent sent no payload for that step. `--json` gives the same run for a program. WARN marks a step that reported an error without failing. CUT in the output means the trace was longer than pistui reads.
+`output: none recorded` means the agent sent no payload for that step. `--json` gives the same run for a program. WARN marks a step that reported an error without failing. CUT means the trace was longer than pistui reads: it keeps the start and the end and says how many rows from the middle are left out. A line `… N more steps` means `get` printed only the start, the end and every failure of a run over 300 steps; `--all` prints every step. RETRIED means a call failed and the same call later succeeded; only steps marked ERROR still failed. `[name]` after the step kind is the sub-agent the step ran under.
 
 Exit codes: 2 bad request, 3 credentials, 4 network, 5 server error, 6 trace not found.

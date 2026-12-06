@@ -91,7 +91,10 @@ next: pistui get db9902e7bdee67af4dd47931c0601f67 --step 4
 | `1 2 4`, then `-` | Numbers count model and tool steps only. The number is what `--step N` takes. `-` rows (only in `--tree`) are wrappers and have none. |
 | `"quoted text"` | What a model said. `calls lookup_order` means the model asked for that tool. |
 | `… (+1.4 kB)` | A payload was cut to keep the output short; the number is how much was left out. `--step N` prints it in full. |
-| `CUT: only the first N observations were read` | The trace is longer than pistui reads (5,000 rows in `get`). Counts and cost cover the part read. |
+| `CUT: N observations from the middle of the run are left out` | The trace is longer than pistui keeps (5,000 rows in `get`). It keeps the start and the end; counts and cost cover the rows kept. |
+| `… N more steps (--all prints every step)` | A run of more than 300 steps: `get` printed the start, the end and every failure. `--all` prints all of it. |
+| `RETRIED ok after …` | A call failed and the same call later succeeded. It is not counted in the error count. |
+| `[worker_3]` after the step kind | The sub-agent the step ran under, shown when a run has two or more. |
 | `next: pistui get ...` | The command for the first failed step, or for the last step if nothing failed. |
 
 `pistui ls` prints one trace per line:
@@ -121,7 +124,7 @@ output: none recorded
 
 ### Flags
 
-`get`: `--step N` (one step in full), `--tree` (every step, nested), `--errors` (failed and WARNING steps; with `--tree`, also the wrappers around them), `--full` (do not cut payloads), `--json`, `--budget CHARS` (how long a payload may be before it is cut; default 110).
+`get`: `--step N` (one step in full), `--tree` (every step, nested), `--errors` (failed and WARNING steps; with `--tree`, also the wrappers around them), `--full` (do not cut payloads), `--all` (print every step of a long run), `--json`, `--budget CHARS` (how long a payload may be before it is cut; default 110).
 
 `ls`: `--since 30m|2h|7d`, `--name TEXT`, `--session ID` (one conversation, oldest first), `--user`, `--tag`, `--errors` (only FAILED traces), `--limit N`, `--json`. `ls --errors` needs the current API.
 

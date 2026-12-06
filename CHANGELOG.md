@@ -7,7 +7,11 @@
 - `pistui get` (text or `--json`; `--step`, `--tree`, `--errors`, `--full`, `--budget`) and `pistui ls`, with exit codes 2-6 and traces read from a file with `--file`.
 - Terminal UI (bare `pistui`): trace, run and step panes, filter, session turns, copy, reload that keeps the selection.
 - The browser UI moved to `pistui web`.
-- A trace cut at the row limit says so in `get`, `get --json` and the terminal UI.
+- A trace cut at the row limit says so in `get`, `get --json` and the terminal UI, and keeps its start and its end.
+- `get` prints at most 300 steps by default (the start, the end and every failure); `--all` prints the rest.
+- A failed call that the same call later recovered from is marked RETRIED and not counted as an error; steps show the sub-agent they ran under when a run has several.
+- Steps are numbered in the order they started, and the terminal UI builds only the rows on screen, so a long run stays responsive.
+- Bidi override characters in trace text are replaced like control codes.
 - Control characters in trace text are replaced before they reach the terminal.
 - Security: `--help` no longer prints the Langfuse keys held in the environment.
 - Security: the browser UI's Explain is enabled only by `LLM_API_KEY`; `OPENAI_API_KEY` (set for other tools) no longer sends traces to a model.
