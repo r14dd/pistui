@@ -5,7 +5,10 @@ Needs only Python. Waits for the screen to go quiet after each key instead of
 sleeping, so a slow redraw is not mistaken for a lost key. Does not press `y`
 (it would overwrite the clipboard).
 """
-import fcntl, json, os, pty, select, signal, struct, sys, termios, time
+import fcntl, json, os, pty, re, select, signal, struct, sys, termios, time
+
+# what trace text must never put on the terminal (the UI's own ESC sequences are fine)
+LEAK = re.compile("[\x00\x07\x80-\x9f\u2028\u2029\u202a-\u202e\u2066-\u2069]")
 
 binary, d = sys.argv[1], sys.argv[2]
 only = sys.argv[3:]
