@@ -1,12 +1,8 @@
 # pistui
 
-A local web UI for exploring [Langfuse](https://langfuse.com) traces. Single binary, runs on localhost, opens in your browser.
+See what your agent did. Reads [Langfuse](https://langfuse.com) traces and shows them as the short ordered account a person or an agent can read: each model call and each tool call, in order, with what went in and what came out, and the step that failed. Wrapper spans are hidden; `--tree` brings them back.
 
 ![MIT/Apache-2.0](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue)
-
-## What it does
-
-pistui connects to your Langfuse instance (cloud or self-hosted), pulls down traces, and serves a local web interface for browsing them. Span trees, latency waterfall bars, token counts, cost breakdowns, keyboard navigation. Everything runs in memory after the initial fetch.
 
 ## Install
 
@@ -14,40 +10,46 @@ pistui connects to your Langfuse instance (cloud or self-hosted), pulls down tra
 cargo install --git https://github.com/r14dd/pistui
 ```
 
-## Usage
-
-```
-pistui --host https://cloud.langfuse.com \
-       --public-key pk-lf-... \
-       --secret-key sk-lf-...
-```
-
-This starts a local server and opens your browser. You can also pass credentials as environment variables:
+## Connect
 
 ```
 export LANGFUSE_HOST=https://cloud.langfuse.com
 export LANGFUSE_PUBLIC_KEY=pk-lf-...
 export LANGFUSE_SECRET_KEY=sk-lf-...
-pistui
 ```
 
-To jump straight to a specific trace:
+The same as flags: `--host`, `--public-key`, `--secret-key`. `--file trace.json` reads one trace from a file instead (the page's "download JSON", or a capture of `/v2/observations`) and ignores the server settings.
+
+`--api auto|legacy|v2` picks the Langfuse read API. `auto` asks the server for its version: before 4.59 it uses the old read API (`/traces`), from 4.59 and on Langfuse Cloud it uses the current one (`/v2/observations`).
+
+## Use
 
 ```
-pistui --host https://cloud.langfuse.com --public-key pk-... --secret-key sk-... TRACE_ID
+pistui                       # terminal UI: traces | run | step
+pistui ls --since 2h --errors
+pistui get TRACE_ID          # the run, as text
+pistui get TRACE_ID --step 4 # one step in full
+pistui get TRACE_ID --json   # the same, for a program
+pistui web                   # the browser UI
 ```
 
-### Options
+`pistui get` prints something like:
 
-| Flag | Env var | Description |
-|------|---------|-------------|
-| `--host` | `LANGFUSE_HOST` | Langfuse API URL |
-| `--public-key` | `LANGFUSE_PUBLIC_KEY` | Langfuse public key |
-| `--secret-key` | `LANGFUSE_SECRET_KEY` | Langfuse secret key |
-| `--port` | | Local port (default: auto) |
-| `--no-open` | | Don't open the browser |
-| `--api` | | `auto` (default), `legacy` or `v2`. `auto` reads the server's version: Langfuse before 4.59 uses the old read API (`/traces`), 4.59 and later and Langfuse Cloud use the current one (`/v2/observations`) |
-| `--file` | | Read one trace from a JSON file ("download JSON" on the Langfuse page) instead of a server |
+```
+trace db9902e7bdee67af4dd47931c0601f67  support-agent  22ms  226 in / 109 out  1 error
+
+ 1  MODEL  scripted-gpt-4.1  calls lookup_order  3ms  51/35
+ 2  TOOL   lookup_order  {"order_id":"A-1002"} -> {"status":"delivered",...}  1ms
+ 3  MODEL  scripted-gpt-4.1  calls issue_refund  1ms  74/35
+ 4  TOOL   issue_refund  {"order_id":"A-1002",...}  ERROR 403 Forbidden: refunds above 100.00 need manager approval
+ 5  MODEL  scripted-gpt-4.1  "The refund needs manager approval..."  1ms  101/39
+```
+
+`get` flags: `--step N`, `--tree`, `--errors`, `--full`, `--json`, `--budget CHARS`. `ls` flags: `--since`, `--name`, `--session`, `--user`, `--tag`, `--errors`, `--limit`, `--json`. Output goes to stdout and messages to stderr. Exit codes: 2 bad request, 3 credentials, 4 network, 5 server error, 6 not found.
+
+In the terminal UI press `?` for the keys. Colour carries meaning only (red failed, yellow warning) and `NO_COLOR` turns it off.
+
+`pistui web` takes `--port` and `--no-open`, and an optional trace id to open straight on.
 
 ## Features
 

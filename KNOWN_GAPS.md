@@ -51,7 +51,7 @@ delete one because it is inconvenient. Last updated 2026-12-06.
 
 - Publishing plan not carried out: the `pistui` GitHub organization, copyright
   lines, the `authors` field in `Cargo.toml`.
-- README usage is stale since the subcommands (`get`, `ls`, `web`).
+- README: the Features and Keyboard shortcuts sections below the usage describe the browser UI only.
 - `launch-options.md` in this repo holds game launch options and is public on
   GitHub.
 - Seven Dependabot pull requests are open, and `CHANGELOG.md` stops at 0.3.0.
