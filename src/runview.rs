@@ -558,21 +558,12 @@ pub fn summary(step: &Step) -> String {
                 (None, true) => String::new(),
             }
         }
-        StepKind::Tool => {
-            let args = step.input.as_ref().map(compact).unwrap_or_default();
-            let result = step.output.as_ref().map(compact);
-            match result {
-                Some(r) => format!("{args} -> {r}"),
-                None => args,
-            }
-        }
+        // a tool, or any other step: what went in, then what came out; an empty side is left off
         _ => {
-            let input = step.input.as_ref().map(compact);
-            let output = step.output.as_ref().map(compact);
-            match (input, output) {
+            let side = |v: &Option<Value>| v.as_ref().map(compact).filter(|t| !t.is_empty());
+            match (side(&step.input), side(&step.output)) {
                 (Some(i), Some(o)) => format!("{i} -> {o}"),
-                (Some(i), None) => i,
-                (None, Some(o)) => o,
+                (Some(t), None) | (None, Some(t)) => t,
                 (None, None) => String::new(),
             }
         }

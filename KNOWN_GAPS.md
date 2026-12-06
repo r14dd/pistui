@@ -18,7 +18,6 @@ when its fix is committed with a test.
   whose agents sit deeper, or are not typed AGENT, gets no labels.
 - **The terminal UI is slow on a 2,000-row view:** about 1.4 s per key and 4.5 s
   to first view on the 34 MB trace. Measured on a debug build only.
-- **An empty output prints a dangling `->`.**
 - **A model call for a tool that never ran** is not flagged.
 - **Bidi override characters (U+202E) and C1 controls** may reach the terminal
   raw; ESC, BEL and NUL are escaped. The TUI stream was not re-checked.
