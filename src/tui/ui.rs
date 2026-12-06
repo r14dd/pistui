@@ -5,7 +5,7 @@ use ratatui::Frame;
 use ratatui::layout::{Constraint, Layout, Rect};
 use ratatui::style::{Color, Modifier, Style};
 use ratatui::text::{Line, Span, Text};
-use ratatui::widgets::{Block, BorderType, Clear, List, ListItem, Paragraph, Wrap};
+use ratatui::widgets::{Block, BorderType, Clear, List, ListItem, ListState, Paragraph, Wrap};
 
 use super::app::{App, Focus, View};
 use crate::runview::{self, Health, Step, StepKind};
@@ -308,7 +308,19 @@ fn draw_steps(f: &mut Frame, area: Rect, app: &mut App) {
         .bars
         .then(|| app.detail.as_ref().and_then(|d| timeline(&d.rv.steps)))
         .flatten();
-    let items: Vec<ListItem> = steps
+    // Only the rows on screen are built: a row's summary reads its whole payload,
+    // and a long run has thousands of rows.
+    let height = area.height.saturating_sub(2) as usize;
+    let selected = app.steps_state.selected().unwrap_or(0);
+    let mut offset = app.steps_state.offset();
+    if selected < offset {
+        offset = selected;
+    } else if height > 0 && selected >= offset + height {
+        offset = selected + 1 - height;
+    }
+    let offset = offset.min(steps.len().saturating_sub(1));
+    let end = (offset + height).min(steps.len());
+    let items: Vec<ListItem> = steps[offset..end]
         .iter()
         .map(|s| {
             ListItem::new(clip_line(
@@ -320,7 +332,10 @@ fn draw_steps(f: &mut Frame, area: Rect, app: &mut App) {
     let list = List::new(items)
         .block(block)
         .highlight_style(Style::new().add_modifier(Modifier::REVERSED));
-    f.render_stateful_widget(list, area, &mut app.steps_state);
+    let mut window = ListState::default();
+    window.select(app.steps_state.selected().map(|i| i.saturating_sub(offset)));
+    f.render_stateful_widget(list, area, &mut window);
+    *app.steps_state.offset_mut() = offset;
 }
 
 fn payload_lines(label: &str, v: &Option<serde_json::Value>, out: &mut Vec<Line<'static>>) {

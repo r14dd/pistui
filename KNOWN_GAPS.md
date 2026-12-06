@@ -16,8 +16,9 @@ when its fix is committed with a test.
 - **Agent labels are a heuristic:** a step is labelled with the AGENT step
   directly under the root, when there are two or more of those. A multi-agent run
   whose agents sit deeper, or are not typed AGENT, gets no labels.
-- **The terminal UI is slow on a 2,000-row view:** about 1.4 s per key and 4.5 s
-  to first view on the 34 MB trace. Measured on a debug build only.
+- **The terminal UI takes about 5 s to its first view of a 34 MB, 5,900-row
+  trace**, and `get` about 8 s. A key now answers in about 0.2 s. Debug build
+  only; a release build was not timed.
 - **A model call for a tool that never ran** is not flagged.
 
 ## Unverified against a real server
