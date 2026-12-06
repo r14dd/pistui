@@ -29,6 +29,32 @@ when its fix is committed with a test.
   only; a release build was not timed.
 - **A model call for a tool that never ran** is not flagged.
 
+## Evidence: what "works" rests on
+
+Everything below is why a green test run does not yet mean the product is good.
+
+- **No real use.** The person bar (PRD §10) is untested: Riad has not used the
+  terminal UI on a trace of his own. Every fixture comes from an agent written
+  for the benchmark (scripted LangGraph, Google ADK, a seed script) or from the
+  synthetic generators, with failures chosen by the author.
+- **The agent bar is thin.** It was checked by `grunt` (haiku) agents on three
+  fixtures and on one generated monster trace, all of them the author's.
+- **The size bar flatters.** 1/57, 1/39 and 1/240 are against the raw v2 rows
+  with every field group, which nobody would paste. Payloads are cut by default,
+  so the output is small partly because it holds less.
+- **The bank's traces were never seen.** The main place of use (LangGraph on
+  Langfuse 3.x) is covered by mocks and by a scripted LangGraph agent only.
+- **Release is unproven.** `release.yml` has never run; the static Linux
+  (musl) build was never built; the macOS binaries were never copied to a second
+  machine. No release-profile build has been timed.
+- **Colour was never seen.** The terminal UI was checked by reading its text
+  through a fake terminal; the colours, and the web UI in a browser, were not.
+- **The size of the product.** Three surfaces (`get`, the terminal UI, the web
+  UI) and two Langfuse APIs behind one binary; the web UI is frozen but still
+  ships and was last opened before the move to the current API.
+- **Risks that stay risks:** Langfuse may add a trace view to its CLI; the
+  audience of Langfuse users who work in a terminal is small.
+
 ## Unverified against a real server
 
 - **Langfuse 3.x (the bank).** The legacy read path is covered only by mocked
