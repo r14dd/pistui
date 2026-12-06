@@ -208,12 +208,15 @@ fn mark_retried(steps: &mut [Step], order: &[usize]) -> usize {
     if failed.is_empty() {
         return 0;
     }
-    let key = |s: &Step| {
-        (
-            s.kind,
-            s.name.clone(),
-            s.input.as_ref().map(Value::to_string),
-        )
+    // no recorded input (an agent that sends no payloads) proves nothing: two
+    // such steps of one name are not the same call
+    let key = |s: &Step| -> Option<(StepKind, String, String)> {
+        let input = s.input.as_ref().filter(|v| match v {
+            Value::Null => false,
+            Value::String(t) => !t.is_empty(),
+            _ => true,
+        })?;
+        Some((s.kind, s.name.clone(), input.to_string()))
     };
     let mut ok_later = std::collections::HashSet::new();
     let mut recovered = Vec::new();
@@ -224,9 +227,9 @@ fn mark_retried(steps: &mut [Step], order: &[usize]) -> usize {
         }
         match s.health {
             Health::Ok => {
-                ok_later.insert(key(s));
+                ok_later.extend(key(s));
             }
-            Health::Failed if ok_later.contains(&key(s)) => recovered.push(i),
+            Health::Failed if key(s).is_some_and(|k| ok_later.contains(&k)) => recovered.push(i),
             _ => {}
         }
     }
@@ -435,7 +438,8 @@ pub enum Row {
 
 /// The steps to print, as indexes into `rv.steps`, in order. A run longer than
 /// `max_steps` keeps its first and last third and every failure; the rest
-/// becomes gaps that say how many steps they hide.
+/// becomes gaps that say how many steps they hide. `--tree` and `--errors`
+/// print everything they select.
 pub fn selection(rv: &RunView, opts: &RenderOpts) -> Vec<Row> {
     let keep = opts.errors_only.then(|| error_context(rv));
     let index: Vec<usize> = if opts.tree {
@@ -446,7 +450,8 @@ pub fn selection(rv: &RunView, opts: &RenderOpts) -> Vec<Row> {
     .into_iter()
     .filter(|&i| keep.as_ref().is_none_or(|k| k[i]))
     .collect();
-    if index.len() <= opts.max_steps {
+    // --tree and --errors are asked for by name: they are never cut short
+    if index.len() <= opts.max_steps || opts.tree || opts.errors_only {
         return index.into_iter().map(Row::Step).collect();
     }
     let edge = opts.max_steps / 3;
@@ -1172,5 +1177,75 @@ mod tests {
         // tool_error: the model answers after the failure, so the failure itself is the origin
         let (_, _, rv) = load("tool_error");
         assert_eq!(origin_to_read(&rv).unwrap().name, "issue_refund");
+    }
+
+    fn bare(name: &str, health: Health, input: Option<Value>, at: usize) -> Step {
+        Step {
+            n: Some(at),
+            depth: 0,
+            id: at.to_string(),
+            kind: StepKind::Model,
+            raw_kind: SpanKind::Generation,
+            name: name.into(),
+            model: None,
+            start_time: format!("2026-01-01T00:00:{at:02}Z"),
+            duration_ms: None,
+            tokens_in: None,
+            tokens_out: None,
+            cost: None,
+            health,
+            lane: None,
+            message: None,
+            input,
+            output: None,
+            metadata: None,
+        }
+    }
+
+    #[test]
+    fn steps_with_no_recorded_input_are_never_called_retries() {
+        // content capture off: every step of this name has no input
+        let mut steps = vec![
+            bare("chat", Health::Failed, None, 1),
+            bare("chat", Health::Ok, None, 2),
+            bare(
+                "chat",
+                Health::Failed,
+                Some(Value::String(String::new())),
+                3,
+            ),
+            bare("chat", Health::Ok, Some(Value::String(String::new())), 4),
+        ];
+        assert_eq!(mark_retried(&mut steps, &[0, 1, 2, 3]), 0);
+        // with an input on both sides it is a retry
+        let call = Some(serde_json::json!({"q": 1}));
+        let mut steps = vec![
+            bare("chat", Health::Failed, call.clone(), 1),
+            bare("chat", Health::Ok, call, 2),
+        ];
+        assert_eq!(mark_retried(&mut steps, &[0, 1]), 1);
+    }
+
+    #[test]
+    fn tree_and_errors_are_not_cut_short() {
+        let (_, _, rv) = load("monster");
+        for opts in [
+            RenderOpts {
+                tree: true,
+                max_steps: 5,
+                ..RenderOpts::default()
+            },
+            RenderOpts {
+                errors_only: true,
+                max_steps: 5,
+                ..RenderOpts::default()
+            },
+        ] {
+            assert!(
+                selection(&rv, &opts)
+                    .iter()
+                    .all(|r| matches!(r, Row::Step(_)))
+            );
+        }
     }
 }

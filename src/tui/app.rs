@@ -269,7 +269,7 @@ impl App {
         let steps = self.displayed_steps();
         let first_error = steps
             .iter()
-            .position(|s| matches!(s.health, Health::Failed | Health::Warn | Health::Retried));
+            .position(|s| matches!(s.health, Health::Failed | Health::Warn));
         let pick = first_error.or(if steps.is_empty() { None } else { Some(0) });
         self.steps_state.select(pick);
         *self.steps_state.offset_mut() = 0;
@@ -409,12 +409,7 @@ impl App {
                     (from + n - k % n) % n
                 }
             })
-            .find(|&i| {
-                matches!(
-                    steps[i].health,
-                    Health::Failed | Health::Warn | Health::Retried
-                )
-            });
+            .find(|&i| matches!(steps[i].health, Health::Failed | Health::Warn));
         match hit {
             Some(i) => {
                 self.steps_state.select(Some(i));
