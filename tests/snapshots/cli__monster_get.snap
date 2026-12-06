@@ -1,0 +1,67 @@
+---
+source: tests/cli.rs
+expression: stdout(&out)
+---
+trace feedfacefeedfacefeedfacefeedface  orchestrator  2026-12-06 08:00:00Z  6m40s  146792 in / 4954 out  6 errors
+session monster-session  user user-monster  tags synthetic,monster
+
+ 1  MODEL  gpt-4.1  calls get_service_status, get_recent_errors, search_runbook  2.0s  4652/97
+ 2  TOOL   get_service_status  {"name":"auth"} -> {"name":"auth","status":"degraded"}  500ms
+ 3  TOOL   get_recent_errors  {"name":"auth"} -> {"error":"log backend timeout"}  WARN log backend timeout  1.0s
+ 4  TOOL   search_runbook  {"q":"auth degraded"} -> Runbook 4.2: restart pods (see §3). THEN page oncall.  2.0s
+ 5  MODEL  claude-sonnet-5-5  calls fetch_shard  1.5s  5234/353
+ 6  TOOL   fetch_shard  {"shard":0,"page":1} ->  ERROR 429 Too Many Requests  200ms
+ 7  TOOL   fetch_shard  {"shard":0,"page":1} ->  ERROR 429 Too Many Requests  200ms
+ 8  TOOL   fetch_shard  {"shard":0,"page":1} -> {"rows":3}  400ms
+ 9  MODEL  gpt-4.1  "shard 0 done"  2.5s  2395/57
+10  MODEL  gpt-4.1  calls fetch_shard  1.5s  8727/294
+11  TOOL   fetch_shard  {"shard":1,"page":1} -> {"rows":[{"id":0,"blob":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"… (+3.0 kB)  900ms
+12  MODEL  gpt-4.1  "shard 1 done — résumé ✓"  2.5s  2771/207
+13  MODEL  gpt-4.1  calls fetch_shard  1.5s  6774/49
+14  TOOL   fetch_shard  {"shard":2,"note":"\u001b[2J\u001b[Hpwned\u001b]0;owned title\u0007\u0007 ‮evil‬ 😀 日本語テキスト \u0000\u0001 AAAAAA… (+315 B)  300ms
+15  MODEL  gpt-4.1  "shard 2 done"  2.5s  6156/129
+16  MODEL  claude-sonnet-5-5  calls fetch_shard  1.5s  2307/64
+17  TOOL   fetch_shard  {"shard":3} -> 007  300ms
+18  MODEL  gpt-4.1  "shard 3 done — résumé ✓"  2.5s  5552/234
+19  MODEL  gpt-4.1  calls fetch_shard  1.5s  2572/143
+20  TOOL   fetch_shard  {"shard":4} -> {"error":"shard offline","code":503}  ERROR shard offline  300ms
+21  MODEL  gpt-4.1  "shard 4 done"  2.5s  2743/302
+22  MODEL  gpt-4.1  calls fetch_shard  1.5s  5477/50
+23  TOOL   fetch_shard  {"shard":5} -> {"rows":0}  WARN empty page  300ms
+24  FETCH  vector_search  {"q":"x"} -> {"docs":[1,2]}  400ms
+25  CHECK  pii_filter  {"blocked":false}  100ms
+26  STEP   mystery (FOOBAR)  100ms
+27  EMBED  embed  100ms  12/0
+28  EVENT  checkpoint
+29  MODEL  gpt-4.1  "shard 5 done — résumé ✓"  2.5s  8773/309
+30  MODEL  claude-sonnet-5-5  calls fetch_shard  1.5s  3014/134
+31  TOOL   delegate  {"to":"specialist"} -> {"ok":true}  3.0s
+32  MODEL  gpt-4.1  calls deep_probe  1.0s  7166/341
+33  TOOL   deep_probe  {"w":6} -> {"ok":1}  1.0s
+34  MODEL  gpt-4.1  "shard 6 done"  2.5s  6775/51
+35  MODEL  gpt-4.1  calls fetch_shard  1.5s  6727/319
+36  MODEL  gpt-4.1  calls never_ran  500ms  5249/45
+37  TOOL   unasked_tool  {"w":7} -> {"hi":1}  200ms
+38  MODEL  gpt-4.1  "shard 7 done — résumé ✓"  2.5s  3811/43
+39  MODEL  gpt-4.1  calls fetch_shard  1.5s  6560/88
+40  TOOL   no_end  {"a":1}
+41  TOOL   backwards  {"a":1} -> {"a":1}  <1ms
+42  MODEL  gpt-4.1  "shard 8 done"  2.5s  4372/234
+43  MODEL  claude-sonnet-5-5  calls fetch_shard  1.5s  3181/296
+44  TOOL   fetch_shard  {"shard":9,"page":1} -> {"rows":2}  300ms
+45  TOOL   empty_strings  ->  100ms
+46  MODEL  gpt-4.1  "shard 9 done — résumé ✓"  2.5s  6676/177
+47  MODEL  gpt-4.1  calls fetch_shard  1.5s  6589/369
+48  TOOL   fetch_shard  {"shard":10,"page":1} ->  ERROR 429 Too Many Requests  200ms
+49  TOOL   fetch_shard  {"shard":10,"page":1} ->  ERROR 429 Too Many Requests  200ms
+50  TOOL   fetch_shard  {"shard":10,"page":1} -> {"rows":3}  400ms
+51  MODEL  gpt-4.1  "shard 10 done"  2.5s  3480/72
+52  MODEL  gpt-4.1  calls fetch_shard  1.5s  6764/312
+53  TOOL   fetch_shard  {"shard":11,"page":1} -> {"rows":[{"id":0,"blob":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx… (+3.0 kB)  900ms
+54  MODEL  gpt-4.1  "shard 11 done — résumé ✓"  2.5s  7233/116
+55  MODEL  gpt-4.1  calls escalate  3.0s  5050/69
+56  TOOL   escalate  {"to":"oncall"} ->  ERROR PagerDuty 403: integration key revoked  1.0s
+57  TOOL   orphan_tool  {} -> {"o":1}  100ms
+
+69 wrapper steps hidden (--tree shows them)
+next: pistui get feedfacefeedfacefeedfacefeedface --step 6

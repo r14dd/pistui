@@ -311,3 +311,10 @@ fn explain_is_off_for_a_key_set_for_other_tools() {
     let on = web_stderr(&[("LLM_API_KEY", "sk-for-pistui")]);
     assert!(on.contains("explain enabled"), "{on}");
 }
+
+#[test]
+fn monster_get_snapshot() {
+    let out = pistui(&["get", "--file", &fixture("monster.json")]);
+    assert!(out.status.success());
+    insta::assert_snapshot!("monster_get", stdout(&out));
+}
