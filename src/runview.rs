@@ -650,7 +650,14 @@ pub fn render_step(step: &Step) -> String {
             step.tokens_out.unwrap_or(0)
         ));
     }
-    for (label, v) in [("input", &step.input), ("output", &step.output)] {
+    let output = step.output.as_ref().map(|v| {
+        if step.kind == StepKind::Tool {
+            unwrap_tool_result(v)
+        } else {
+            v.clone()
+        }
+    });
+    for (label, v) in [("input", &step.input), ("output", &output)] {
         match v {
             Some(v) => {
                 let pretty = serde_json::to_string_pretty(v).unwrap_or_default();
@@ -827,6 +834,22 @@ mod tests {
         assert!(text.contains("ERROR 403 Forbidden"));
         assert!(text.contains("\"amount\": 129.0"));
         assert!(text.contains("output: none recorded"));
+    }
+
+    #[test]
+    fn tool_output_is_shown_as_its_result_not_the_message_wrapper() {
+        let (_, _, rv) = load("tool_error");
+        let mut step = rv.by_number(4).unwrap().clone();
+        step.kind = StepKind::Tool;
+        step.output = Some(serde_json::json!({
+            "content": "{\"status\": \"processing\"}",
+            "additional_kwargs": {},
+            "type": "tool",
+            "tool_call_id": "c1"
+        }));
+        let text = render_step(&step);
+        assert!(text.contains("\"status\": \"processing\""), "{text}");
+        assert!(!text.contains("additional_kwargs"), "{text}");
     }
 
     #[test]
