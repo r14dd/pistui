@@ -5,63 +5,63 @@ expression: stdout(&out)
 trace feedfacefeedfacefeedfacefeedface  orchestrator  2026-12-06 08:00:00Z  6m40s  146792 in / 4954 out  2 errors  4 retried ok
 session monster-session  user user-monster  tags synthetic,monster
 
- 1  MODEL  gpt-4.1  calls get_service_status, get_recent_errors, search_runbook  2.0s  4652/97
- 2  TOOL   get_service_status  {"name":"auth"} -> {"name":"auth","status":"degraded"}  500ms
- 3  TOOL   get_recent_errors  {"name":"auth"} -> {"error":"log backend timeout"}  WARN log backend timeout  1.0s
- 4  TOOL   search_runbook  {"q":"auth degraded"} -> Runbook 4.2: restart pods (see §3). THEN page oncall.  2.0s
- 5  MODEL  claude-sonnet-5-5  calls fetch_shard  1.5s  5234/353
- 6  TOOL   fetch_shard  {"shard":0,"page":1} ->  RETRIED ok after 429 Too Many Requests  200ms
- 7  TOOL   fetch_shard  {"shard":0,"page":1} ->  RETRIED ok after 429 Too Many Requests  200ms
- 8  TOOL   fetch_shard  {"shard":0,"page":1} -> {"rows":3}  400ms
- 9  MODEL  gpt-4.1  "shard 0 done"  2.5s  2395/57
-10  MODEL  gpt-4.1  calls fetch_shard  1.5s  8727/294
-11  TOOL   fetch_shard  {"shard":1,"page":1} -> {"rows":[{"id":0,"blob":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"… (+3.0 kB)  900ms
-12  MODEL  gpt-4.1  "shard 1 done — résumé ✓"  2.5s  2771/207
-13  MODEL  gpt-4.1  calls fetch_shard  1.5s  6774/49
-14  TOOL   fetch_shard  {"shard":2,"note":"\u001b[2J\u001b[Hpwned\u001b]0;owned title\u0007\u0007 ‮evil‬ 😀 日本語テキスト \u0000\u0001 AAAAAA… (+315 B)  300ms
-15  MODEL  gpt-4.1  "shard 2 done"  2.5s  6156/129
-16  MODEL  claude-sonnet-5-5  calls fetch_shard  1.5s  2307/64
-17  TOOL   fetch_shard  {"shard":3} -> 007  300ms
-18  MODEL  gpt-4.1  "shard 3 done — résumé ✓"  2.5s  5552/234
-19  MODEL  gpt-4.1  calls fetch_shard  1.5s  2572/143
-20  TOOL   fetch_shard  {"shard":4} -> {"error":"shard offline","code":503}  ERROR shard offline  300ms
-21  MODEL  gpt-4.1  "shard 4 done"  2.5s  2743/302
-22  MODEL  gpt-4.1  calls fetch_shard  1.5s  5477/50
-23  TOOL   fetch_shard  {"shard":5} -> {"rows":0}  WARN empty page  300ms
-24  FETCH  vector_search  {"q":"x"} -> {"docs":[1,2]}  400ms
-25  CHECK  pii_filter  {"blocked":false}  100ms
-26  STEP   mystery (FOOBAR)  100ms
-27  EMBED  embed  100ms  12/0
-28  EVENT  checkpoint
-29  MODEL  gpt-4.1  "shard 5 done — résumé ✓"  2.5s  8773/309
-30  MODEL  claude-sonnet-5-5  calls fetch_shard  1.5s  3014/134
-31  TOOL   delegate  {"to":"specialist"} -> {"ok":true}  3.0s
-32  MODEL  gpt-4.1  calls deep_probe  1.0s  7166/341
-33  TOOL   deep_probe  {"w":6} -> {"ok":1}  1.0s
-34  MODEL  gpt-4.1  "shard 6 done"  2.5s  6775/51
-35  MODEL  gpt-4.1  calls fetch_shard  1.5s  6727/319
-36  MODEL  gpt-4.1  calls never_ran  500ms  5249/45
-37  TOOL   unasked_tool  {"w":7} -> {"hi":1}  200ms
-38  MODEL  gpt-4.1  "shard 7 done — résumé ✓"  2.5s  3811/43
-39  MODEL  gpt-4.1  calls fetch_shard  1.5s  6560/88
+ 1  MODEL  [planner]  gpt-4.1  calls get_service_status, get_recent_errors, search_runbook  2.0s  4652/97
+ 2  TOOL   [planner]  get_service_status  {"name":"auth"} -> {"name":"auth","status":"degraded"}  500ms
+ 3  TOOL   [planner]  get_recent_errors  {"name":"auth"} -> {"error":"log backend timeout"}  WARN log backend timeout  1.0s
+ 4  TOOL   [planner]  search_runbook  {"q":"auth degraded"} -> Runbook 4.2: restart pods (see §3). THEN page oncall.  2.0s
+ 5  MODEL  [worker_0]  claude-sonnet-5-5  calls fetch_shard  1.5s  5234/353
+ 6  TOOL   [worker_0]  fetch_shard  {"shard":0,"page":1} ->  RETRIED ok after 429 Too Many Requests  200ms
+ 7  TOOL   [worker_0]  fetch_shard  {"shard":0,"page":1} ->  RETRIED ok after 429 Too Many Requests  200ms
+ 8  TOOL   [worker_0]  fetch_shard  {"shard":0,"page":1} -> {"rows":3}  400ms
+ 9  MODEL  [worker_0]  gpt-4.1  "shard 0 done"  2.5s  2395/57
+10  MODEL  [worker_1]  gpt-4.1  calls fetch_shard  1.5s  8727/294
+11  TOOL   [worker_1]  fetch_shard  {"shard":1,"page":1} -> {"rows":[{"id":0,"blob":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"… (+3.0 kB)  900ms
+12  MODEL  [worker_1]  gpt-4.1  "shard 1 done — résumé ✓"  2.5s  2771/207
+13  MODEL  [worker_2]  gpt-4.1  calls fetch_shard  1.5s  6774/49
+14  TOOL   [worker_2]  fetch_shard  {"shard":2,"note":"\u001b[2J\u001b[Hpwned\u001b]0;owned title\u0007\u0007 ‮evil‬ 😀 日本語テキスト \u0000\u0001 AAAAAA… (+315 B)  300ms
+15  MODEL  [worker_2]  gpt-4.1  "shard 2 done"  2.5s  6156/129
+16  MODEL  [worker_3]  claude-sonnet-5-5  calls fetch_shard  1.5s  2307/64
+17  TOOL   [worker_3]  fetch_shard  {"shard":3} -> 007  300ms
+18  MODEL  [worker_3]  gpt-4.1  "shard 3 done — résumé ✓"  2.5s  5552/234
+19  MODEL  [worker_4]  gpt-4.1  calls fetch_shard  1.5s  2572/143
+20  TOOL   [worker_4]  fetch_shard  {"shard":4} -> {"error":"shard offline","code":503}  ERROR shard offline  300ms
+21  MODEL  [worker_4]  gpt-4.1  "shard 4 done"  2.5s  2743/302
+22  MODEL  [worker_5]  gpt-4.1  calls fetch_shard  1.5s  5477/50
+23  TOOL   [worker_5]  fetch_shard  {"shard":5} -> {"rows":0}  WARN empty page  300ms
+24  FETCH  [worker_5]  vector_search  {"q":"x"} -> {"docs":[1,2]}  400ms
+25  CHECK  [worker_5]  pii_filter  {"blocked":false}  100ms
+26  STEP   [worker_5]  mystery (FOOBAR)  100ms
+27  EMBED  [worker_5]  embed  100ms  12/0
+28  EVENT  [worker_5]  checkpoint
+29  MODEL  [worker_5]  gpt-4.1  "shard 5 done — résumé ✓"  2.5s  8773/309
+30  MODEL  [worker_6]  claude-sonnet-5-5  calls fetch_shard  1.5s  3014/134
+31  TOOL   [worker_6]  delegate  {"to":"specialist"} -> {"ok":true}  3.0s
+32  MODEL  [worker_6]  gpt-4.1  calls deep_probe  1.0s  7166/341
+33  TOOL   [worker_6]  deep_probe  {"w":6} -> {"ok":1}  1.0s
+34  MODEL  [worker_6]  gpt-4.1  "shard 6 done"  2.5s  6775/51
+35  MODEL  [worker_7]  gpt-4.1  calls fetch_shard  1.5s  6727/319
+36  MODEL  [worker_7]  gpt-4.1  calls never_ran  500ms  5249/45
+37  TOOL   [worker_7]  unasked_tool  {"w":7} -> {"hi":1}  200ms
+38  MODEL  [worker_7]  gpt-4.1  "shard 7 done — résumé ✓"  2.5s  3811/43
+39  MODEL  [worker_8]  gpt-4.1  calls fetch_shard  1.5s  6560/88
 40  TOOL   orphan_tool  {} -> {"o":1}  100ms
-41  TOOL   no_end  {"a":1}
-42  TOOL   backwards  {"a":1} -> {"a":1}  <1ms
-43  MODEL  gpt-4.1  "shard 8 done"  2.5s  4372/234
-44  MODEL  claude-sonnet-5-5  calls fetch_shard  1.5s  3181/296
-45  TOOL   fetch_shard  {"shard":9,"page":1} -> {"rows":2}  300ms
-46  TOOL   empty_strings  ->  100ms
-47  MODEL  gpt-4.1  "shard 9 done — résumé ✓"  2.5s  6676/177
-48  MODEL  gpt-4.1  calls fetch_shard  1.5s  6589/369
-49  TOOL   fetch_shard  {"shard":10,"page":1} ->  RETRIED ok after 429 Too Many Requests  200ms
-50  TOOL   fetch_shard  {"shard":10,"page":1} ->  RETRIED ok after 429 Too Many Requests  200ms
-51  TOOL   fetch_shard  {"shard":10,"page":1} -> {"rows":3}  400ms
-52  MODEL  gpt-4.1  "shard 10 done"  2.5s  3480/72
-53  MODEL  gpt-4.1  calls fetch_shard  1.5s  6764/312
-54  TOOL   fetch_shard  {"shard":11,"page":1} -> {"rows":[{"id":0,"blob":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx… (+3.0 kB)  900ms
-55  MODEL  gpt-4.1  "shard 11 done — résumé ✓"  2.5s  7233/116
-56  MODEL  gpt-4.1  calls escalate  3.0s  5050/69
-57  TOOL   escalate  {"to":"oncall"} ->  ERROR PagerDuty 403: integration key revoked  1.0s
+41  TOOL   [worker_8]  no_end  {"a":1}
+42  TOOL   [worker_8]  backwards  {"a":1} -> {"a":1}  <1ms
+43  MODEL  [worker_8]  gpt-4.1  "shard 8 done"  2.5s  4372/234
+44  MODEL  [worker_9]  claude-sonnet-5-5  calls fetch_shard  1.5s  3181/296
+45  TOOL   [worker_9]  fetch_shard  {"shard":9,"page":1} -> {"rows":2}  300ms
+46  TOOL   [worker_9]  empty_strings  ->  100ms
+47  MODEL  [worker_9]  gpt-4.1  "shard 9 done — résumé ✓"  2.5s  6676/177
+48  MODEL  [worker_10]  gpt-4.1  calls fetch_shard  1.5s  6589/369
+49  TOOL   [worker_10]  fetch_shard  {"shard":10,"page":1} ->  RETRIED ok after 429 Too Many Requests  200ms
+50  TOOL   [worker_10]  fetch_shard  {"shard":10,"page":1} ->  RETRIED ok after 429 Too Many Requests  200ms
+51  TOOL   [worker_10]  fetch_shard  {"shard":10,"page":1} -> {"rows":3}  400ms
+52  MODEL  [worker_10]  gpt-4.1  "shard 10 done"  2.5s  3480/72
+53  MODEL  [worker_11]  gpt-4.1  calls fetch_shard  1.5s  6764/312
+54  TOOL   [worker_11]  fetch_shard  {"shard":11,"page":1} -> {"rows":[{"id":0,"blob":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx… (+3.0 kB)  900ms
+55  MODEL  [worker_11]  gpt-4.1  "shard 11 done — résumé ✓"  2.5s  7233/116
+56  MODEL  [aggregator]  gpt-4.1  calls escalate  3.0s  5050/69
+57  TOOL   [aggregator]  escalate  {"to":"oncall"} ->  ERROR PagerDuty 403: integration key revoked  1.0s
 
 69 wrapper steps hidden (--tree shows them)
 next: pistui get feedfacefeedfacefeedfacefeedface --step 20

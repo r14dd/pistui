@@ -76,6 +76,8 @@ pub struct Step {
     pub tokens_out: Option<u64>,
     pub cost: Option<f64>,
     pub health: Health,
+    /// The sub-agent this step ran under, when the run has more than one.
+    pub lane: Option<String>,
     pub message: Option<String>,
     pub input: Option<Value>,
     pub output: Option<Value>,
@@ -171,7 +173,8 @@ fn has_payload(n: &SpanNode) -> bool {
 
 pub fn build(tree: &[SpanNode]) -> RunView {
     let mut steps = Vec::new();
-    walk(tree, 0, &mut steps);
+    walk(tree, 0, None, &mut steps);
+    clear_lone_lane(&mut steps);
     // Numbered in the order things started, not in tree order: a step whose
     // parent is missing, or a branch that ran in parallel, still lands where
     // it happened. Equal start times keep tree order.
@@ -233,7 +236,17 @@ fn mark_retried(steps: &mut [Step], order: &[usize]) -> usize {
     recovered.len()
 }
 
-fn walk(nodes: &[SpanNode], depth: usize, out: &mut Vec<Step>) {
+/// The agents directly under the root are the lanes of a run. A run with one
+/// (a LangGraph run is one agent and its nodes) gains nothing from a label.
+fn clear_lone_lane(steps: &mut [Step]) {
+    let lanes: std::collections::HashSet<&str> =
+        steps.iter().filter_map(|s| s.lane.as_deref()).collect();
+    if lanes.len() < 2 {
+        steps.iter_mut().for_each(|s| s.lane = None);
+    }
+}
+
+fn walk(nodes: &[SpanNode], depth: usize, lane: Option<&str>, out: &mut Vec<Step>) {
     // Tool calls that carry data make an empty tool step beside them noise
     // (an executor marker, for instance).
     let tools_carry_data = nodes
@@ -241,6 +254,11 @@ fn walk(nodes: &[SpanNode], depth: usize, out: &mut Vec<Step>) {
         .any(|n| n.kind == SpanKind::Tool && has_payload(n));
     for node in nodes {
         let kind = step_kind(node.kind, !node.children.is_empty());
+        let own_lane = if depth == 1 && node.kind == SpanKind::Agent {
+            Some(node.name.as_str())
+        } else {
+            lane
+        };
         let failed = node.status == SpanStatus::Error;
         let child_failed = node.children.iter().any(subtree_failed);
         let warn = if failed {
@@ -281,6 +299,7 @@ fn walk(nodes: &[SpanNode], depth: usize, out: &mut Vec<Step>) {
             tokens_out: node.tokens_out,
             cost: node.cost,
             health,
+            lane: own_lane.map(clean_line),
             message: failure_message(node, health, warn).map(|m| clean_line(&m)),
             input: node.input.clone(),
             // a tool's result, not the framework's message object around it
@@ -293,7 +312,7 @@ fn walk(nodes: &[SpanNode], depth: usize, out: &mut Vec<Step>) {
             }),
             metadata: node.metadata.clone(),
         });
-        walk(&node.children, depth + 1, out);
+        walk(&node.children, depth + 1, own_lane, out);
     }
 }
 
@@ -604,10 +623,15 @@ fn step_line(step: &Step, opts: &RenderOpts, indent: usize) -> String {
             step.tokens_out.unwrap_or(0)
         ));
     }
-    let mut parts = vec![
-        format!("{n}  {}{:<5}", " ".repeat(indent), step.kind.label()),
-        label.to_string(),
-    ];
+    let mut parts = vec![format!(
+        "{n}  {}{:<5}",
+        " ".repeat(indent),
+        step.kind.label()
+    )];
+    if let Some(lane) = &step.lane {
+        parts.push(format!("[{lane}]"));
+    }
+    parts.push(label.to_string());
     if !body.is_empty() {
         parts.push(body);
     }
@@ -1114,5 +1138,18 @@ mod tests {
         // under the limit nothing is left out
         let all = selection(&rv, &RenderOpts::default());
         assert!(all.iter().all(|r| matches!(r, Row::Step(_))));
+    }
+
+    #[test]
+    fn steps_name_their_agent_only_when_a_run_has_several() {
+        let (_, _, rv) = load("monster");
+        let lanes: std::collections::HashSet<_> =
+            rv.visible().filter_map(|s| s.lane.clone()).collect();
+        assert!(lanes.contains("planner") && lanes.contains("worker_3"));
+        // a LangGraph run is one agent and its nodes: no labels
+        for f in ["tool_error", "big", "run_fails"] {
+            let (_, _, rv) = load(f);
+            assert!(rv.visible().all(|s| s.lane.is_none()), "{f}");
+        }
     }
 }

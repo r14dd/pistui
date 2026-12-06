@@ -228,8 +228,11 @@ fn step_line(app: &App, s: &Step, tree: bool, bars: Option<(f64, f64)>) -> Line<
     spans.extend([
         Span::raw(indent),
         Span::styled(format!("{:<5} ", s.kind.label()), kind_style(app, s.kind)),
-        Span::styled(label.to_string(), health_style(app, s.health)),
     ]);
+    if let Some(lane) = &s.lane {
+        spans.push(Span::styled(format!("[{lane}] "), dim()));
+    }
+    spans.push(Span::styled(label.to_string(), health_style(app, s.health)));
     let status = runview::status_text(s);
     if !status.is_empty() {
         spans.push(Span::styled(

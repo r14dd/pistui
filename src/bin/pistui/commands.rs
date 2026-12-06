@@ -163,6 +163,7 @@ fn json_run(
                 "name": s.name,
                 "model": s.model,
                 "depth": s.depth,
+                "lane": s.lane,
                 "durationMs": s.duration_ms,
                 "tokensIn": s.tokens_in,
                 "tokensOut": s.tokens_out,

@@ -13,8 +13,9 @@ when its fix is committed with a test.
 - **A cut still loses the end past 20,000 rows** on the current API, which is
   read up to that ceiling. `get` and the UIs keep the start and the end of what
   was read. The legacy API reads every page, so it has no ceiling.
-- **The flat view does not say which agent a step belongs to** when a run has
-  many workers or sub-agents.
+- **Agent labels are a heuristic:** a step is labelled with the AGENT step
+  directly under the root, when there are two or more of those. A multi-agent run
+  whose agents sit deeper, or are not typed AGENT, gets no labels.
 - **The terminal UI is slow on a 2,000-row view:** about 1.4 s per key and 4.5 s
   to first view on the 34 MB trace. Measured on a debug build only.
 - **An empty output prints a dangling `->`.**
