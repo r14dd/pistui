@@ -201,6 +201,7 @@ fn walk(nodes: &[SpanNode], depth: usize, out: &mut Vec<Step>) {
         let health = match (failed, child_failed, &warn) {
             (true, false, _) => Health::Failed,
             (true, true, _) => Health::Propagated,
+            (false, _, _) if node.status == SpanStatus::Warning => Health::Warn,
             (false, _, Some(_)) if kind == StepKind::Tool => Health::Warn,
             _ => Health::Ok,
         };
@@ -870,6 +871,25 @@ mod tests {
         assert!(!render_text(&trace, &stats, &rv, &opts).contains("CUT"));
         stats.truncated = true;
         assert!(render_text(&trace, &stats, &rv, &opts).contains("CUT: only the first"));
+    }
+
+    #[test]
+    fn a_warning_level_step_is_flagged_with_its_message() {
+        let json = r#"{"trace":{"id":"t","name":"x","timestamp":"2026-12-06T00:00:00Z"},"observations":[
+            {"id":"r","traceId":"t","type":"SPAN","name":"root","startTime":"2026-12-06T00:00:00Z","endTime":"2026-12-06T00:00:01Z"},
+            {"id":"g","traceId":"t","type":"GENERATION","name":"m","model":"gpt","startTime":"2026-12-06T00:00:00Z","endTime":"2026-12-06T00:00:01Z","parentObservationId":"r","level":"WARNING","statusMessage":"retried twice"}]}"#;
+        let dir = std::env::temp_dir().join(format!("pistui-warn-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let p = dir.join("w.json");
+        std::fs::write(&p, json).unwrap();
+        let (_, obs, scores) = FileSource::load(&p).unwrap().parts();
+        std::fs::remove_dir_all(&dir).ok();
+        let (tree, _) = parser::build_tree(&obs, &scores);
+        let rv = build(&tree);
+        let step = rv.visible().find(|s| s.name == "m").unwrap();
+        assert_eq!(step.health, Health::Warn);
+        assert_eq!(status_text(step), "WARN retried twice");
+        assert_eq!(rv.origins, 0);
     }
 
     #[test]

@@ -176,6 +176,7 @@ fn format_node(
         .unwrap_or_default();
     let status = match node.status {
         SpanStatus::Ok => "ok",
+        SpanStatus::Warning => "WARNING",
         SpanStatus::Error => "ERROR",
     };
 

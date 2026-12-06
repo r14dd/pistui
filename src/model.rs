@@ -149,6 +149,7 @@ pub struct SpanNode {
 #[serde(rename_all = "lowercase")]
 pub enum SpanStatus {
     Ok,
+    Warning,
     Error,
 }
 

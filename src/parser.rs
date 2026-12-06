@@ -67,6 +67,8 @@ fn build_children<'a>(
 
             let status = if is_error(obs) {
                 SpanStatus::Error
+            } else if obs.level.as_deref() == Some("WARNING") {
+                SpanStatus::Warning
             } else {
                 SpanStatus::Ok
             };
