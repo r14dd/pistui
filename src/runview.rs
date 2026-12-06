@@ -1,0 +1,819 @@
+//! The run view: a trace as the short, ordered account of what the agent did.
+//!
+//! A trace is a deep tree, and most of it is framework wrapping: agent steps,
+//! graph nodes, routers. [`build`] walks the tree once and decides, with one
+//! generic rule and no framework-specific code, which steps are worth showing:
+//!
+//! - every model call and tool call, and retrievals, embeddings, checks, events;
+//! - a leaf step of any other kind (a plain function the app traced);
+//! - the deepest failed step, wherever it sits, as the origin of an error;
+//! - never a step that only contains other steps (agents, chains, spans with
+//!   children), and never an empty marker next to tool calls that carry data.
+//!
+//! It is a pure function of the tree, so the commands, the terminal UI and the
+//! tests share it.
+
+use serde::Serialize;
+use serde_json::Value;
+
+use crate::model::{SpanKind, SpanNode, SpanStatus, Trace, TraceStats};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum StepKind {
+    Model,
+    Tool,
+    Fetch,
+    Embed,
+    Check,
+    Event,
+    Step,
+    Wrapper,
+}
+
+impl StepKind {
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Model => "MODEL",
+            Self::Tool => "TOOL",
+            Self::Fetch => "FETCH",
+            Self::Embed => "EMBED",
+            Self::Check => "CHECK",
+            Self::Event => "EVENT",
+            Self::Step => "STEP",
+            Self::Wrapper => "WRAP",
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Health {
+    Ok,
+    /// The step finished but its output says it did not succeed.
+    Warn,
+    /// The deepest failed step: where the error started.
+    Failed,
+    /// A step marked failed only because a step inside it failed.
+    Propagated,
+}
+
+#[derive(Debug, Clone)]
+pub struct Step {
+    /// Position in the run view. `None` for hidden steps.
+    pub n: Option<usize>,
+    pub depth: usize,
+    pub id: String,
+    pub kind: StepKind,
+    pub raw_kind: SpanKind,
+    pub name: String,
+    pub model: Option<String>,
+    pub start_time: String,
+    pub duration_ms: Option<f64>,
+    pub tokens_in: Option<u64>,
+    pub tokens_out: Option<u64>,
+    pub cost: Option<f64>,
+    pub health: Health,
+    pub message: Option<String>,
+    pub input: Option<Value>,
+    pub output: Option<Value>,
+    pub metadata: Option<Value>,
+}
+
+impl Step {
+    pub fn shown(&self) -> bool {
+        self.n.is_some()
+    }
+}
+
+#[derive(Debug, Clone, Default)]
+pub struct RunView {
+    /// Every step in tree order, shown or not.
+    pub steps: Vec<Step>,
+    pub hidden: usize,
+    /// Steps where an error started.
+    pub origins: usize,
+}
+
+impl RunView {
+    pub fn visible(&self) -> impl Iterator<Item = &Step> {
+        self.steps.iter().filter(|s| s.shown())
+    }
+
+    pub fn shown_count(&self) -> usize {
+        self.steps.len() - self.hidden
+    }
+
+    pub fn by_number(&self, n: usize) -> Option<&Step> {
+        self.visible().find(|s| s.n == Some(n))
+    }
+}
+
+fn step_kind(kind: SpanKind, has_children: bool) -> StepKind {
+    match kind {
+        SpanKind::Generation => StepKind::Model,
+        SpanKind::Tool => StepKind::Tool,
+        SpanKind::Retriever => StepKind::Fetch,
+        SpanKind::Embedding => StepKind::Embed,
+        SpanKind::Evaluator | SpanKind::Guardrail => StepKind::Check,
+        SpanKind::Event => StepKind::Event,
+        SpanKind::Agent | SpanKind::Chain => StepKind::Wrapper,
+        SpanKind::Span | SpanKind::Unknown if has_children => StepKind::Wrapper,
+        SpanKind::Span | SpanKind::Unknown => StepKind::Step,
+    }
+}
+
+fn subtree_failed(node: &SpanNode) -> bool {
+    node.status == SpanStatus::Error || node.children.iter().any(subtree_failed)
+}
+
+/// An output that reports its own failure: `{"error": ...}`.
+fn output_error(output: &Option<Value>) -> Option<String> {
+    let v = unwrap_tool_result(output.as_ref()?);
+    let err = v.as_object()?.get("error")?;
+    Some(match err {
+        Value::String(s) => s.clone(),
+        other => other.to_string(),
+    })
+}
+
+/// A bare status code such as `TOOL_ERROR`, which says that something failed
+/// but not what.
+fn is_code(s: &str) -> bool {
+    !s.is_empty()
+        && s.chars()
+            .all(|c| c.is_ascii_uppercase() || c.is_ascii_digit() || c == '_')
+}
+
+/// Why a step failed. Prefer the status message; when that is only a code,
+/// take the cause from an output that reports its own error.
+fn failure_message(node: &SpanNode, health: Health, warn: Option<String>) -> Option<String> {
+    let status = node.status_message.clone().filter(|m| !m.is_empty());
+    match health {
+        Health::Failed => match status {
+            Some(m) if !is_code(&m) => Some(m),
+            code => output_error(&node.output).or(code),
+        },
+        _ => status.or(warn),
+    }
+}
+
+fn has_payload(n: &SpanNode) -> bool {
+    n.input.is_some() || n.output.is_some()
+}
+
+pub fn build(tree: &[SpanNode]) -> RunView {
+    let mut steps = Vec::new();
+    walk(tree, 0, &mut steps);
+    let mut next = 1;
+    let mut hidden = 0;
+    for s in &mut steps {
+        if s.n == Some(0) {
+            s.n = Some(next);
+            next += 1;
+        } else {
+            hidden += 1;
+        }
+    }
+    let origins = steps.iter().filter(|s| s.health == Health::Failed).count();
+    RunView {
+        steps,
+        hidden,
+        origins,
+    }
+}
+
+fn walk(nodes: &[SpanNode], depth: usize, out: &mut Vec<Step>) {
+    // Tool calls that carry data make an empty tool step beside them noise
+    // (an executor marker, for instance).
+    let tools_carry_data = nodes
+        .iter()
+        .any(|n| n.kind == SpanKind::Tool && has_payload(n));
+    for node in nodes {
+        let kind = step_kind(node.kind, !node.children.is_empty());
+        let failed = node.status == SpanStatus::Error;
+        let child_failed = node.children.iter().any(subtree_failed);
+        let warn = if failed {
+            None
+        } else {
+            output_error(&node.output)
+        };
+        let health = match (failed, child_failed, &warn) {
+            (true, false, _) => Health::Failed,
+            (true, true, _) => Health::Propagated,
+            (false, _, Some(_)) if kind == StepKind::Tool => Health::Warn,
+            _ => Health::Ok,
+        };
+        let empty_marker = node.kind == SpanKind::Tool
+            && !has_payload(node)
+            && health == Health::Ok
+            && tools_carry_data;
+        let show = match kind {
+            StepKind::Wrapper => health == Health::Failed,
+            _ => !empty_marker,
+        };
+        out.push(Step {
+            n: show.then_some(0), // numbered once the whole tree is walked
+            depth,
+            id: node.id.clone(),
+            kind,
+            raw_kind: node.kind,
+            name: node.name.clone(),
+            model: node.model.clone(),
+            start_time: node.start_time.clone(),
+            duration_ms: node.duration_ms,
+            tokens_in: node.tokens_in,
+            tokens_out: node.tokens_out,
+            cost: node.cost,
+            health,
+            message: failure_message(node, health, warn),
+            input: node.input.clone(),
+            output: node.output.clone(),
+            metadata: node.metadata.clone(),
+        });
+        walk(&node.children, depth + 1, out);
+    }
+}
+
+// --- reading payloads ---------------------------------------------------------
+
+/// A tool result from LangChain is a message object whose `content` is the
+/// result as text. Unwrap it; leave anything else alone.
+pub fn unwrap_tool_result(v: &Value) -> Value {
+    if let Value::Object(o) = v {
+        if let Some(Value::String(content)) = o.get("content") {
+            let looks_like_message = o.contains_key("tool_call_id")
+                || o.get("type").and_then(Value::as_str) == Some("tool")
+                || o.get("role").and_then(Value::as_str) == Some("tool");
+            if looks_like_message {
+                return serde_json::from_str(content).unwrap_or_else(|_| v_string(content));
+            }
+        }
+    }
+    v.clone()
+}
+
+fn v_string(s: &str) -> Value {
+    Value::String(s.to_string())
+}
+
+/// The words a model said, from the shapes models are traced in: a plain
+/// string, a message `{"role", "content"}`, a list of messages, or parts.
+pub fn message_text(v: &Value) -> Option<String> {
+    let text = match v {
+        Value::String(s) => s.clone(),
+        Value::Array(items) => items
+            .iter()
+            .filter_map(message_text)
+            .collect::<Vec<_>>()
+            .join(" "),
+        Value::Object(o) => {
+            if let Some(Value::String(s)) = o.get("content").or_else(|| o.get("text")) {
+                s.clone()
+            } else if let Some(parts) = o.get("parts").or_else(|| o.get("content")) {
+                message_text(parts).unwrap_or_default()
+            } else {
+                String::new()
+            }
+        }
+        _ => String::new(),
+    };
+    let text = text.trim().to_string();
+    (!text.is_empty()).then_some(text)
+}
+
+/// Names of the tools a model asked for.
+pub fn requested_tools(v: &Value) -> Vec<String> {
+    let mut names = Vec::new();
+    collect_tool_names(v, &mut names);
+    names
+}
+
+fn collect_tool_names(v: &Value, out: &mut Vec<String>) {
+    match v {
+        Value::Array(items) => items.iter().for_each(|i| collect_tool_names(i, out)),
+        Value::Object(o) => {
+            if let Some(Value::Array(calls)) = o.get("tool_calls") {
+                for c in calls {
+                    let name = c
+                        .get("name")
+                        .or_else(|| c.pointer("/function/name"))
+                        .and_then(Value::as_str);
+                    if let Some(n) = name {
+                        out.push(n.to_string());
+                    }
+                }
+            }
+            if let Some(Value::Array(parts)) = o.get("parts") {
+                for p in parts {
+                    let is_call = p.get("arguments").is_some() || p.get("args").is_some();
+                    if let (true, Some(n)) = (is_call, p.get("name").and_then(Value::as_str)) {
+                        out.push(n.to_string());
+                    }
+                }
+            }
+        }
+        _ => {}
+    }
+}
+
+fn compact(v: &Value) -> String {
+    match v {
+        Value::String(s) => s.clone(),
+        other => serde_json::to_string(other).unwrap_or_default(),
+    }
+}
+
+// --- text rendering -----------------------------------------------------------
+
+#[derive(Debug, Clone)]
+pub struct RenderOpts {
+    /// Show every step, nested, instead of the run view.
+    pub tree: bool,
+    /// Only failed steps and the steps inside or around them.
+    pub errors_only: bool,
+    /// Do not cut payloads.
+    pub full: bool,
+    /// Characters a payload may take before it is cut.
+    pub budget: usize,
+}
+
+impl Default for RenderOpts {
+    fn default() -> Self {
+        Self {
+            tree: false,
+            errors_only: false,
+            full: false,
+            budget: 110,
+        }
+    }
+}
+
+pub fn fmt_duration(ms: f64) -> String {
+    if ms < 1.0 {
+        "<1ms".into()
+    } else if ms < 1000.0 {
+        format!("{}ms", ms.round() as u64)
+    } else if ms < 60_000.0 {
+        format!("{:.1}s", ms / 1000.0)
+    } else {
+        format!(
+            "{}m{:02}s",
+            (ms / 60_000.0) as u64,
+            ((ms % 60_000.0) / 1000.0) as u64
+        )
+    }
+}
+
+fn fmt_size(bytes: usize) -> String {
+    if bytes < 1024 {
+        format!("{bytes} B")
+    } else {
+        format!("{:.1} kB", bytes as f64 / 1024.0)
+    }
+}
+
+/// Cut `s` to `max` characters and say how much was dropped.
+pub fn clip(s: &str, max: usize) -> String {
+    let flat: String = s.split_whitespace().collect::<Vec<_>>().join(" ");
+    // not worth cutting for a few characters
+    if flat.chars().count() <= max + max / 4 {
+        return flat;
+    }
+    let kept: String = flat.chars().take(max).collect();
+    let dropped = flat.len() - kept.len();
+    format!("{kept}… (+{})", fmt_size(dropped))
+}
+
+/// What a step did, in one line: the words of a model, the arguments and
+/// result of a tool, the payload of anything else.
+pub fn summary(step: &Step) -> String {
+    match step.kind {
+        StepKind::Model => {
+            let text = step.output.as_ref().and_then(message_text);
+            let tools = step
+                .output
+                .as_ref()
+                .map(requested_tools)
+                .unwrap_or_default();
+            match (text, tools.is_empty()) {
+                (Some(t), true) => format!("\"{t}\""),
+                (Some(t), false) => format!("\"{t}\" (calls {})", tools.join(", ")),
+                (None, false) => format!("calls {}", tools.join(", ")),
+                (None, true) => String::new(),
+            }
+        }
+        StepKind::Tool => {
+            let args = step.input.as_ref().map(compact).unwrap_or_default();
+            let result = step
+                .output
+                .as_ref()
+                .map(|o| compact(&unwrap_tool_result(o)));
+            match result {
+                Some(r) => format!("{args} -> {r}"),
+                None => args,
+            }
+        }
+        _ => {
+            let input = step.input.as_ref().map(compact);
+            let output = step.output.as_ref().map(compact);
+            match (input, output) {
+                (Some(i), Some(o)) => format!("{i} -> {o}"),
+                (Some(i), None) => i,
+                (None, Some(o)) => o,
+                (None, None) => String::new(),
+            }
+        }
+    }
+}
+
+fn status_text(step: &Step) -> String {
+    match (step.health, &step.message) {
+        (Health::Failed, Some(m)) => format!("ERROR {m}"),
+        (Health::Failed, None) => "ERROR".into(),
+        (Health::Propagated, _) => "ERROR (propagated)".into(),
+        (Health::Warn, Some(m)) => format!("WARN {m}"),
+        (Health::Warn, None) => "WARN".into(),
+        (Health::Ok, _) => String::new(),
+    }
+}
+
+fn step_line(step: &Step, opts: &RenderOpts, indent: usize) -> String {
+    let n = match step.n {
+        Some(n) => format!("{n:>2}"),
+        None => " -".into(),
+    };
+    let label = match step.kind {
+        StepKind::Model => step.model.as_deref().unwrap_or(&step.name),
+        _ => &step.name,
+    };
+    // a wrapper has nothing of its own to say beyond its name and whether it failed
+    let mut body = if step.kind == StepKind::Wrapper {
+        String::new()
+    } else {
+        summary(step)
+    };
+    if !opts.full {
+        body = clip(&body, opts.budget);
+    }
+    let status = status_text(step);
+    let mut meta = Vec::new();
+    if let Some(d) = step.duration_ms {
+        meta.push(fmt_duration(d));
+    }
+    if step.tokens_in.is_some() || step.tokens_out.is_some() {
+        meta.push(format!(
+            "{}/{}",
+            step.tokens_in.unwrap_or(0),
+            step.tokens_out.unwrap_or(0)
+        ));
+    }
+    let mut parts = vec![
+        format!("{n}  {}{:<5}", " ".repeat(indent), step.kind.label()),
+        label.to_string(),
+    ];
+    if !body.is_empty() {
+        parts.push(body);
+    }
+    if !status.is_empty() {
+        parts.push(status);
+    }
+    if !meta.is_empty() {
+        parts.push(meta.join("  "));
+    }
+    parts.join("  ")
+}
+
+fn short_time(ts: &str) -> String {
+    let t: String = ts.chars().take(19).collect();
+    format!("{}Z", t.replace('T', " "))
+}
+
+/// The header lines: what trace this is, how big, how it ended.
+pub fn header(trace: &Trace, stats: &TraceStats, rv: &RunView) -> String {
+    let mut first = vec![
+        format!("trace {}", trace.id),
+        trace.name.clone().unwrap_or_else(|| "(unnamed)".into()),
+        short_time(&trace.timestamp),
+    ];
+    if let Some(ms) = stats
+        .total_duration_ms
+        .or(trace.latency.map(|s| s * 1000.0))
+    {
+        first.push(fmt_duration(ms));
+    }
+    if stats.total_tokens_in > 0 || stats.total_tokens_out > 0 {
+        first.push(format!(
+            "{} in / {} out",
+            stats.total_tokens_in, stats.total_tokens_out
+        ));
+    }
+    if stats.total_cost > 0.0 {
+        first.push(format!("${:.4}", stats.total_cost));
+    }
+    if rv.origins > 0 {
+        first.push(format!(
+            "{} error{}",
+            rv.origins,
+            if rv.origins == 1 { "" } else { "s" }
+        ));
+    }
+    let mut lines = vec![first.join("  ")];
+    let mut second = Vec::new();
+    if let Some(s) = &trace.session_id {
+        second.push(format!("session {s}"));
+    }
+    if let Some(u) = &trace.user_id {
+        second.push(format!("user {u}"));
+    }
+    if !trace.tags.is_empty() {
+        second.push(format!("tags {}", trace.tags.join(",")));
+    }
+    if !second.is_empty() {
+        lines.push(second.join("  "));
+    }
+    lines.join("\n")
+}
+
+/// Steps worth keeping when only errors matter: failed steps, whatever sits
+/// inside them, and every ancestor of one.
+fn error_context(rv: &RunView) -> Vec<bool> {
+    let n = rv.steps.len();
+    let mut keep = vec![false; n];
+    for i in 0..n {
+        if matches!(rv.steps[i].health, Health::Failed | Health::Warn) {
+            keep[i] = true;
+            let mut depth = rv.steps[i].depth;
+            for j in (0..i).rev() {
+                if rv.steps[j].depth < depth {
+                    keep[j] = true;
+                    depth = rv.steps[j].depth;
+                }
+            }
+        }
+    }
+    keep
+}
+
+pub fn render_text(trace: &Trace, stats: &TraceStats, rv: &RunView, opts: &RenderOpts) -> String {
+    let mut out = header(trace, stats, rv);
+    out.push_str("\n\n");
+    let keep = opts.errors_only.then(|| error_context(rv));
+    let mut lines = 0;
+    for (i, s) in rv.steps.iter().enumerate() {
+        if !opts.tree && !s.shown() {
+            continue;
+        }
+        if let Some(k) = &keep {
+            if !k[i] {
+                continue;
+            }
+        }
+        let indent = if opts.tree { s.depth * 2 } else { 0 };
+        out.push_str(&step_line(s, opts, indent));
+        out.push('\n');
+        lines += 1;
+    }
+    if lines == 0 {
+        out.push_str(if opts.errors_only {
+            "no errors in this trace\n"
+        } else {
+            "no steps\n"
+        });
+    }
+    out.push('\n');
+    if !opts.tree && rv.hidden > 0 {
+        out.push_str(&format!(
+            "{} wrapper step{} hidden (--tree shows them)\n",
+            rv.hidden,
+            if rv.hidden == 1 { "" } else { "s" }
+        ));
+    }
+    let next = rv
+        .visible()
+        .find(|s| s.health == Health::Failed)
+        .or_else(|| rv.visible().last());
+    match next {
+        Some(s) => out.push_str(&format!(
+            "next: pistui get {} --step {}\n",
+            trace.id,
+            s.n.unwrap_or(1)
+        )),
+        None => out.push_str(&format!("next: pistui get {} --tree\n", trace.id)),
+    }
+    out
+}
+
+/// One step in full: everything the trace recorded for it.
+pub fn render_step(step: &Step) -> String {
+    let mut out = String::new();
+    let head = [
+        step.n.map(|n| format!("step {n}")),
+        Some(step.kind.label().to_string()),
+        Some(step.name.clone()),
+        step.model.clone(),
+        step.duration_ms.map(fmt_duration),
+    ];
+    out.push_str(&head.into_iter().flatten().collect::<Vec<_>>().join("  "));
+    out.push('\n');
+    let status = status_text(step);
+    if !status.is_empty() {
+        out.push_str(&format!("{status}\n"));
+    }
+    if step.tokens_in.is_some() || step.tokens_out.is_some() {
+        out.push_str(&format!(
+            "tokens {} in / {} out\n",
+            step.tokens_in.unwrap_or(0),
+            step.tokens_out.unwrap_or(0)
+        ));
+    }
+    for (label, v) in [("input", &step.input), ("output", &step.output)] {
+        match v {
+            Some(v) => {
+                let pretty = serde_json::to_string_pretty(v).unwrap_or_default();
+                out.push_str(&format!("\n{label}:\n{pretty}\n"));
+            }
+            None => out.push_str(&format!("\n{label}: none recorded\n")),
+        }
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::parser;
+    use crate::source::FileSource;
+
+    fn load(name: &str) -> (Trace, TraceStats, RunView) {
+        let p = format!("{}/tests/fixtures/{name}.json", env!("CARGO_MANIFEST_DIR"));
+        let file = FileSource::load(std::path::Path::new(&p)).unwrap();
+        let (trace, obs, scores) = file.parts();
+        let (tree, stats) = parser::build_tree(&obs, &scores);
+        let rv = build(&tree);
+        (trace, stats, rv)
+    }
+
+    fn shown_names(rv: &RunView) -> Vec<String> {
+        rv.visible().map(|s| s.name.clone()).collect()
+    }
+
+    #[test]
+    fn tool_error_shows_five_steps_and_hides_nine() {
+        let (_, _, rv) = load("tool_error");
+        assert_eq!(rv.shown_count(), 5);
+        assert_eq!(rv.hidden, 9);
+        assert_eq!(rv.origins, 1);
+        let failed = rv.visible().find(|s| s.health == Health::Failed).unwrap();
+        assert_eq!(failed.name, "issue_refund");
+        assert_eq!(failed.n, Some(4));
+    }
+
+    #[test]
+    fn tool_error_text_matches_the_reviewed_output() {
+        let (trace, stats, rv) = load("tool_error");
+        let text = render_text(&trace, &stats, &rv, &RenderOpts::default());
+        let expected = std::fs::read_to_string(format!(
+            "{}/tests/fixtures/tool_error.get.txt",
+            env!("CARGO_MANIFEST_DIR")
+        ))
+        .unwrap();
+        assert_eq!(text, expected);
+    }
+
+    #[test]
+    fn failing_run_names_the_origin_and_not_its_ancestors() {
+        let (_, _, rv) = load("run_fails");
+        assert_eq!(rv.origins, 1);
+        let failed: Vec<_> = rv
+            .steps
+            .iter()
+            .filter(|s| s.health != Health::Ok)
+            .map(|s| (s.name.as_str(), s.health, s.shown()))
+            .collect();
+        assert_eq!(
+            failed,
+            vec![
+                ("support-agent", Health::Propagated, false),
+                ("agent", Health::Propagated, false),
+                ("ScriptedModel", Health::Failed, true),
+            ]
+        );
+    }
+
+    #[test]
+    fn counts_on_every_source() {
+        // (fixture, shown, hidden)
+        for (name, shown, hidden) in [
+            ("ok", 5, 9),
+            ("session_1", 3, 6),
+            ("big", 49, 75),
+            ("seed_travel", 4, 1),
+            ("seed_rag", 2, 1),
+            ("page-download", 3, 5),
+        ] {
+            let (_, _, rv) = load(name);
+            assert_eq!((rv.shown_count(), rv.hidden), (shown, hidden), "{name}");
+        }
+    }
+
+    #[test]
+    fn adk_with_content_drops_the_empty_tool_marker() {
+        let (_, _, rv) = load("adk_status");
+        assert!(!shown_names(&rv).contains(&"(merged tools)".to_string()));
+        assert_eq!(rv.shown_count(), 4);
+    }
+
+    #[test]
+    fn adk_without_content_keeps_its_tool_steps() {
+        // nothing carries data, so nothing is a marker next to data
+        let (_, _, rv) = load("adk_status_nocontent");
+        let names = shown_names(&rv);
+        assert!(names.contains(&"get_service_status".to_string()));
+        assert!(names.contains(&"get_recent_errors".to_string()));
+    }
+
+    #[test]
+    fn a_bare_status_code_gives_way_to_the_cause_in_the_output() {
+        let (_, _, rv) = load("adk_tool_error");
+        let tool = rv.visible().find(|s| s.kind == StepKind::Tool).unwrap();
+        assert_eq!(tool.health, Health::Failed);
+        assert!(tool.message.as_deref().unwrap().contains("operator rights"));
+        // without content there is no output to read: the code is all there is
+        let (_, _, rv) = load("adk_tool_error_nocontent");
+        let tool = rv.visible().find(|s| s.kind == StepKind::Tool).unwrap();
+        assert_eq!(tool.message.as_deref(), Some("TOOL_ERROR"));
+    }
+
+    #[test]
+    fn an_unmarked_tool_that_reports_an_error_is_a_warning() {
+        let text = r#"{"observations": [
+            {"id":"r","traceId":"t","type":"SPAN","startTime":"2026-12-06T00:00:00Z","name":"root"},
+            {"id":"a","traceId":"t","type":"TOOL","startTime":"2026-12-06T00:00:01Z","name":"fetch",
+             "parentObservationId":"r","level":"DEFAULT","input":"{}","output":"{\"error\": \"upstream 503\"}"}]}"#;
+        let (_, obs, scores) = FileSource::parse(text).unwrap().parts();
+        let (tree, _) = parser::build_tree(&obs, &scores);
+        let rv = build(&tree);
+        let tool = rv.visible().find(|s| s.kind == StepKind::Tool).unwrap();
+        assert_eq!(tool.health, Health::Warn);
+        assert_eq!(tool.message.as_deref(), Some("upstream 503"));
+        assert_eq!(rv.origins, 0);
+    }
+
+    #[test]
+    fn tree_view_shows_every_step() {
+        let (trace, stats, rv) = load("tool_error");
+        let opts = RenderOpts {
+            tree: true,
+            ..Default::default()
+        };
+        let text = render_text(&trace, &stats, &rv, &opts);
+        assert_eq!(text.lines().filter(|l| l.contains("  WRAP ")).count(), 9);
+        assert!(!text.contains("wrapper steps hidden"));
+    }
+
+    #[test]
+    fn errors_only_keeps_the_failure_and_its_ancestors() {
+        let (trace, stats, rv) = load("tool_error");
+        let opts = RenderOpts {
+            errors_only: true,
+            tree: true,
+            ..Default::default()
+        };
+        let text = render_text(&trace, &stats, &rv, &opts);
+        assert!(text.contains("issue_refund"));
+        assert!(!text.contains("lookup_order"));
+        let (trace, stats, rv) = load("ok");
+        let text = render_text(&trace, &stats, &rv, &opts);
+        assert!(text.contains("no errors in this trace"));
+    }
+
+    #[test]
+    fn payloads_are_cut_and_say_how_much() {
+        let long = "word ".repeat(200);
+        let cut = clip(&long, 50);
+        assert!(cut.chars().count() < 80);
+        assert!(cut.contains("… (+"), "{cut}");
+        assert_eq!(clip("short  text", 50), "short text");
+    }
+
+    #[test]
+    fn step_detail_prints_both_payloads_and_says_when_one_is_missing() {
+        let (_, _, rv) = load("tool_error");
+        let text = render_step(rv.by_number(4).unwrap());
+        assert!(text.contains("ERROR 403 Forbidden"));
+        assert!(text.contains("\"amount\": 129.0"));
+        assert!(text.contains("output: none recorded"));
+    }
+
+    #[test]
+    fn message_shapes() {
+        let v: Value = serde_json::json!({"role":"assistant","content":"hi","tool_calls":[{"name":"a","args":{}}]});
+        assert_eq!(message_text(&v).as_deref(), Some("hi"));
+        assert_eq!(requested_tools(&v), vec!["a"]);
+        let parts: Value = serde_json::json!([{"role":"assistant","parts":[{"id":"1","name":"get","arguments":{"x":1}},{"content":"done"}]}]);
+        assert_eq!(message_text(&parts).as_deref(), Some("done"));
+        assert_eq!(requested_tools(&parts), vec!["get"]);
+        assert_eq!(message_text(&serde_json::json!({"content": ""})), None);
+    }
+}

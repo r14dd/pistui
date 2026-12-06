@@ -65,6 +65,10 @@ pub struct Trace {
     pub latency: Option<f64>,
     #[serde(default)]
     pub total_cost: Option<f64>,
+    /// Level of the trace's root step (DEFAULT, WARNING, ERROR) where the API
+    /// gives one; the legacy API does not.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub level: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

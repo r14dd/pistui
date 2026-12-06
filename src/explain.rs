@@ -228,6 +228,7 @@ mod tests {
             release: None,
             latency: Some(3.2),
             total_cost: Some(0.012),
+            level: None,
         }
     }
 

@@ -130,6 +130,15 @@ struct TraceFile {
 }
 
 impl FileSource {
+    /// The trace, its observations and its scores.
+    pub fn parts(&self) -> (Trace, Vec<Observation>, Vec<Score>) {
+        (
+            self.trace.clone(),
+            self.observations.clone(),
+            self.scores.clone(),
+        )
+    }
+
     /// Read a trace saved from the Langfuse page ("download JSON") or captured
     /// from `/v2/observations`: `{"observations": [...], "scores": [...]}`.
     pub fn load(path: &Path) -> Result<Self> {

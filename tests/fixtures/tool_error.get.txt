@@ -1,0 +1,11 @@
+trace db9902e7bdee67af4dd47931c0601f67  support-agent  2026-12-06 07:22:10Z  22ms  226 in / 109 out  1 error
+session tool_error-16567d  user user-demo-17  tags synthetic,error
+
+ 1  MODEL  scripted-gpt-4.1  calls lookup_order  3ms  51/35
+ 2  TOOL   lookup_order  {"order_id":"A-1002"} -> {"order_id":"A-1002","status":"delivered","carrier":"UPS","eta":null,"total":129.0}  1ms
+ 3  MODEL  scripted-gpt-4.1  calls issue_refund  1ms  74/35
+ 4  TOOL   issue_refund  {"order_id":"A-1002","amount":129.0}  ERROR 403 Forbidden: refunds above 100.00 need manager approval  1ms
+ 5  MODEL  scripted-gpt-4.1  "The refund needs manager approval because it is above 100.00. I have not issued it; a manager will review order A-1002."  1ms  101/39
+
+9 wrapper steps hidden (--tree shows them)
+next: pistui get db9902e7bdee67af4dd47931c0601f67 --step 4

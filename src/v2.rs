@@ -203,11 +203,12 @@ pub fn trace_from_rows(rows: &[Row], sum_cost: bool) -> Option<Trace> {
         input: payload(root.input.clone()),
         output: payload(root.output.clone()),
         tags: root.tags.clone().unwrap_or_default(),
-        user_id: root.user_id.clone(),
-        session_id: root.session_id.clone(),
-        release: root.release.clone(),
+        user_id: root.user_id.clone().filter(|s| !s.is_empty()),
+        session_id: root.session_id.clone().filter(|s| !s.is_empty()),
+        release: root.release.clone().filter(|s| !s.is_empty()),
         latency: root.latency,
         total_cost: cost,
+        level: root.level.clone(),
     })
 }
 

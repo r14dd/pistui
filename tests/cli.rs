@@ -1,0 +1,105 @@
+//! The command line as a user runs it, against the saved traces in tests/fixtures.
+
+use std::process::{Command, Output};
+
+fn fixture(name: &str) -> String {
+    format!("{}/tests/fixtures/{name}", env!("CARGO_MANIFEST_DIR"))
+}
+
+fn pistui(args: &[&str]) -> Output {
+    Command::new(env!("CARGO_BIN_EXE_pistui"))
+        .args(args)
+        .env_remove("LANGFUSE_HOST")
+        .env_remove("LANGFUSE_BASE_URL")
+        .env_remove("LANGFUSE_PUBLIC_KEY")
+        .env_remove("LANGFUSE_SECRET_KEY")
+        .output()
+        .unwrap()
+}
+
+fn stdout(o: &Output) -> String {
+    String::from_utf8(o.stdout.clone()).unwrap()
+}
+
+#[test]
+fn get_prints_the_reviewed_run() {
+    let file = fixture("tool_error.json");
+    let out = pistui(&["get", "--file", &file]);
+    assert!(out.status.success());
+    assert_eq!(
+        stdout(&out),
+        std::fs::read_to_string(fixture("tool_error.get.txt")).unwrap()
+    );
+}
+
+#[test]
+fn get_step_prints_one_step_in_full() {
+    let file = fixture("tool_error.json");
+    let out = pistui(&["get", "--file", &file, "--step", "4"]);
+    assert!(out.status.success());
+    let text = stdout(&out);
+    assert!(text.contains("ERROR 403 Forbidden"));
+    assert!(text.contains("\"amount\": 129.0"));
+}
+
+#[test]
+fn get_step_out_of_range_is_a_usage_error() {
+    let file = fixture("tool_error.json");
+    let out = pistui(&["get", "--file", &file, "--step", "99"]);
+    assert_eq!(out.status.code(), Some(2));
+    assert!(String::from_utf8_lossy(&out.stderr).contains("no step 99"));
+}
+
+#[test]
+fn get_json_is_valid_and_lists_the_shown_steps() {
+    let file = fixture("tool_error.json");
+    let out = pistui(&["get", "--file", &file, "--json"]);
+    let v: serde_json::Value = serde_json::from_str(&stdout(&out)).unwrap();
+    assert_eq!(v["steps"].as_array().unwrap().len(), 5);
+    assert_eq!(v["hiddenSteps"], 9);
+    assert_eq!(v["trace"]["errors"], 1);
+    assert!(
+        v["steps"][3]["input"].is_null(),
+        "payloads only with --full"
+    );
+    let full = pistui(&["get", "--file", &file, "--json", "--full"]);
+    let v: serde_json::Value = serde_json::from_str(&stdout(&full)).unwrap();
+    assert_eq!(v["steps"][3]["input"]["amount"], 129.0);
+}
+
+#[test]
+fn get_without_credentials_exits_3_and_says_what_to_set() {
+    let out = pistui(&["get", "some-trace"]);
+    assert_eq!(out.status.code(), Some(3));
+    assert!(String::from_utf8_lossy(&out.stderr).contains("LANGFUSE_PUBLIC_KEY"));
+    assert!(out.stdout.is_empty(), "stdout is data only");
+}
+
+#[test]
+fn get_without_a_trace_id_says_how_to_find_one() {
+    let out = pistui(&[
+        "get",
+        "--host",
+        "http://127.0.0.1:1",
+        "--public-key",
+        "a",
+        "--secret-key",
+        "b",
+    ]);
+    assert_eq!(out.status.code(), Some(2));
+    assert!(String::from_utf8_lossy(&out.stderr).contains("pistui ls"));
+}
+
+#[test]
+fn ls_lists_the_trace_in_a_file() {
+    let file = fixture("run_fails.json");
+    let out = pistui(&["ls", "--file", &file]);
+    let text = stdout(&out);
+    assert!(
+        text.starts_with("3ff82546851cb9c1ce06e610d40b0cd6"),
+        "{text}"
+    );
+    assert!(text.contains("FAILED"));
+    let none = pistui(&["ls", "--file", &file, "--name", "nothing-like-this"]);
+    assert_eq!(stdout(&none), "no traces match\n");
+}

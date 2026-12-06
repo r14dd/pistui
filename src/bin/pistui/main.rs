@@ -1,49 +1,40 @@
 mod cli;
+mod commands;
 mod server;
 
+use std::process::ExitCode;
 use std::sync::Arc;
 
 use anyhow::{Context, Result};
-use clap::Parser;
+use clap::{CommandFactory, Parser};
 use tokio::net::TcpListener;
 
 #[tokio::main]
-async fn main() -> Result<()> {
+async fn main() -> ExitCode {
     let args = cli::Args::parse();
-
-    let (source, langfuse_host) = match &args.file {
-        Some(path) => {
-            let file = pistui::source::FileSource::load(path)
-                .with_context(|| format!("cannot use {}", path.display()))?;
-            eprintln!("reading {}", path.display());
-            (pistui::source::Source::File(Box::new(file)), None)
+    match run(args).await {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(e) => {
+            eprintln!("error: {e:#}");
+            commands::exit_code(&e)
         }
+    }
+}
+
+async fn run(args: cli::Args) -> Result<()> {
+    match &args.cmd {
+        Some(cli::Cmd::Get(a)) => commands::get(&args.conn, a).await,
+        Some(cli::Cmd::Ls(a)) => commands::ls(&args.conn, a).await,
+        Some(cli::Cmd::Web(a)) => web(&args.conn, a).await,
         None => {
-            let (Some(host), Some(public_key), Some(secret_key)) =
-                (&args.host, &args.public_key, &args.secret_key)
-            else {
-                anyhow::bail!(
-                    "set LANGFUSE_HOST, LANGFUSE_PUBLIC_KEY and LANGFUSE_SECRET_KEY \
-                     (or the matching flags), or pass --file <trace.json>"
-                );
-            };
-            eprintln!(
-                "connecting to {host} (key: {}…)",
-                &public_key[..public_key.len().min(8)]
-            );
-            let client = pistui::langfuse::Client::new(host, public_key, secret_key)
-                .context("failed to build Langfuse client")?;
-            let choice = match args.api {
-                cli::Api::Auto => pistui::source::ApiChoice::Auto,
-                cli::Api::Legacy => pistui::source::ApiChoice::Fixed(pistui::source::Api::Legacy),
-                cli::Api::V2 => pistui::source::ApiChoice::Fixed(pistui::source::Api::V2),
-            };
-            let (source, note) = pistui::source::detect(client, choice).await;
-            eprintln!("using the {note}");
-            (source, Some(host.clone()))
+            cli::Args::command().print_help()?;
+            Ok(())
         }
-    };
+    }
+}
 
+async fn web(conn: &cli::Conn, args: &cli::Web) -> Result<()> {
+    let (source, langfuse_host) = commands::connect(conn, true).await?;
     let cache = Arc::new(pistui::cache::TraceCache::with_source(source));
 
     match cache.warm().await {
