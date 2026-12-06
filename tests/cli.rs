@@ -237,3 +237,22 @@ fn get_says_cut_only_above_the_row_limit() {
     let v: serde_json::Value = serde_json::from_str(&json).unwrap();
     assert_eq!(v["truncated"], true);
 }
+
+#[test]
+fn langfuse_base_url_works_as_the_host() {
+    let out = Command::new(env!("CARGO_BIN_EXE_pistui"))
+        .args(["get", "some-trace"])
+        .env_remove("LANGFUSE_HOST")
+        .env("LANGFUSE_BASE_URL", "http://127.0.0.1:1")
+        .env("LANGFUSE_PUBLIC_KEY", "pk-lf-test")
+        .env("LANGFUSE_SECRET_KEY", "sk-lf-test")
+        .output()
+        .unwrap();
+    // credentials were found (not exit 3); nothing listens there (network, 4)
+    assert_eq!(
+        out.status.code(),
+        Some(4),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+}

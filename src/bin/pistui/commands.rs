@@ -22,11 +22,13 @@ pub async fn connect(conn: &Conn, announce: bool) -> Result<(Source, Option<Stri
         }
         return Ok((Source::File(Box::new(file)), None));
     }
-    let (Some(host), Some(public_key), Some(secret_key)) =
-        (&conn.host, &conn.public_key, &conn.secret_key)
-    else {
+    let (Some(host), Some(public_key), Some(secret_key)) = (
+        &conn.host.clone().or(conn.base_url.clone()),
+        &conn.public_key,
+        &conn.secret_key,
+    ) else {
         bail!(
-            "set LANGFUSE_HOST, LANGFUSE_PUBLIC_KEY and LANGFUSE_SECRET_KEY \
+            "set LANGFUSE_HOST (or LANGFUSE_BASE_URL), LANGFUSE_PUBLIC_KEY and LANGFUSE_SECRET_KEY \
              (or the matching flags), or pass --file <trace.json>"
         );
     };

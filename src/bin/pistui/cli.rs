@@ -24,6 +24,10 @@ pub struct Conn {
     #[arg(long, env = "LANGFUSE_HOST", global = true)]
     pub host: Option<String>,
 
+    /// Same as --host; the name the official Langfuse CLI also accepts
+    #[arg(long, env = "LANGFUSE_BASE_URL", global = true, hide = true)]
+    pub base_url: Option<String>,
+
     /// Langfuse public key
     #[arg(long, env = "LANGFUSE_PUBLIC_KEY", global = true)]
     pub public_key: Option<String>,
