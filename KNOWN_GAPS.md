@@ -62,4 +62,4 @@ delete one because it is inconvenient. Last updated 2026-12-06.
   lines, the `authors` field in `Cargo.toml`.
 - `launch-options.md` in this repo holds game launch options and is public on
   GitHub.
-- Seven Dependabot pull requests are open, and `CHANGELOG.md` stops at 0.3.0.
+- Seven Dependabot pull requests are open,.

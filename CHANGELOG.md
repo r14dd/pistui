@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+- Current Langfuse read API (v2) beside the legacy one: `--api auto|legacy|v2`; auto picks by server version.
+- Run view: a trace as its model and tool steps, wrapper spans hidden, failures and WARNING steps flagged, tool results shown as their result.
+- `pistui get` (text or `--json`; `--step`, `--tree`, `--errors`, `--full`, `--budget`) and `pistui ls`, with exit codes 2-6 and traces read from a file with `--file`.
+- Terminal UI (bare `pistui`): trace, run and step panes, filter, session turns, copy, reload that keeps the selection.
+- The browser UI moved to `pistui web`.
+- A trace cut at the row limit says so in `get`, `get --json` and the terminal UI.
+- Control characters in trace text are replaced before they reach the terminal.
+- Edition 2024.
+
 ## 0.3.0
 
 **Rust / API**
