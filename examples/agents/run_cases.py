@@ -8,7 +8,7 @@ import json, os, re, subprocess, sys, time
 binary, d = sys.argv[1], sys.argv[2]
 only = sys.argv[3:]
 expect = json.load(open(os.path.join(d, "expect.json")))
-BAD = re.compile("[\x00-\x08\x0b-\x1f\x7f-\x9f‪-‮⁦-⁩]")  # newline and tab are fine
+BAD = re.compile("[\x00-\x08\x0b-\x1f\x7f-\x9f\u2028\u2029\u202a-\u202e\u2066-\u2069]")  # newline and tab are fine
 bad_count = 0
 
 

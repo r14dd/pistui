@@ -136,6 +136,8 @@ fn reparented<'a>(
         ids.contains(p).then(|| by_id[p].id.as_str())
     };
     let mut depth: HashMap<&str, usize> = HashMap::new();
+    // for a row deeper than the limit: its ancestor at the limit
+    let mut anchor: HashMap<&str, &str> = HashMap::new();
     for o in observations {
         let mut path: Vec<&str> = Vec::new();
         let mut cur = Some(o.id.as_str());
@@ -151,18 +153,22 @@ fn reparented<'a>(
         let mut d = below.map_or(0, |b| b + 1);
         for c in path.into_iter().rev() {
             depth.insert(c, d);
+            if d == MAX_DEPTH {
+                anchor.insert(c, c);
+            } else if d > MAX_DEPTH
+                && let Some(a) = parent(c).and_then(|p| anchor.get(p).copied())
+            {
+                anchor.insert(c, a);
+            }
             d += 1;
         }
     }
     let mut out: HashMap<&str, Option<&str>> = cut.iter().map(|&c| (c, None)).collect();
     for o in observations {
-        let d = depth[o.id.as_str()];
-        if d > MAX_DEPTH {
-            let mut anc = o.id.as_str();
-            for _ in 0..d - MAX_DEPTH {
-                anc = parent(anc).unwrap_or(anc);
-            }
-            out.insert(o.id.as_str(), Some(anc));
+        if depth[o.id.as_str()] > MAX_DEPTH
+            && let Some(&a) = anchor.get(o.id.as_str())
+        {
+            out.insert(o.id.as_str(), Some(a));
         }
     }
     out
@@ -386,7 +392,7 @@ fn latest_end(observations: &[Observation]) -> Option<String> {
     observations
         .iter()
         .filter_map(|o| o.end_time.as_ref())
-        .max()
+        .max_by_key(|t| time_key(t))
         .cloned()
 }
 

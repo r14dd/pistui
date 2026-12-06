@@ -8,6 +8,11 @@ use std::process::Command;
 fn every_synthetic_case_holds() {
     let root = env!("CARGO_MANIFEST_DIR");
     if Command::new("python3").arg("--version").output().is_err() {
+        // a silent skip would let CI go green with the whole corpus unrun
+        assert!(
+            std::env::var_os("CI").is_none(),
+            "python3 is required in CI to run the case corpus"
+        );
         eprintln!("python3 not found: skipping the case corpus");
         return;
     }
@@ -17,11 +22,10 @@ fn every_synthetic_case_holds() {
         .arg(&dir)
         .output()
         .unwrap();
-    assert!(
-        made.status.success(),
-        "{}",
-        String::from_utf8_lossy(&made.stderr)
-    );
+    if !made.status.success() {
+        std::fs::remove_dir_all(&dir).ok();
+        panic!("{}", String::from_utf8_lossy(&made.stderr));
+    }
     let ran = Command::new("python3")
         .arg(format!("{root}/examples/agents/run_cases.py"))
         .arg(env!("CARGO_BIN_EXE_pistui"))

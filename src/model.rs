@@ -27,6 +27,11 @@ pub struct OtherKind(u8);
 const MAX_OTHER_KINDS: usize = 255;
 static OTHER_KINDS: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
 
+/// Whether a recorded level is ERROR, however it is cased.
+pub fn level_is_error(level: Option<&str>) -> bool {
+    level.is_some_and(|l| l.eq_ignore_ascii_case("ERROR"))
+}
+
 /// A timestamp as something that sorts by when it happened, not by its text:
 /// `…:01Z` is before `…:01.5Z`, and `+04:00` is not `Z`. One that does not parse
 /// sorts after every one that does, by its text.

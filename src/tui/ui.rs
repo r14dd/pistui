@@ -121,7 +121,7 @@ fn draw_list(f: &mut Frame, area: Rect, app: &mut App) {
                     t.name.as_deref().unwrap_or("(unnamed)"),
                 )),
             ];
-            if t.level.as_deref() == Some("ERROR") {
+            if crate::model::level_is_error(t.level.as_deref()) {
                 spans.push(Span::styled(" !", health_style(app, Health::Failed)));
             }
             ListItem::new(clip_line(

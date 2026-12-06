@@ -253,7 +253,7 @@ pub async fn ls(conn: &Conn, a: &Ls) -> Result<()> {
                 "--errors needs the current API: the legacy API does not say which traces failed (use `pistui get` on a trace)"
             );
         }
-        traces.retain(|t| t.level.as_deref() == Some("ERROR"));
+        traces.retain(|t| pistui::model::level_is_error(t.level.as_deref()));
     }
     let total = traces.len();
     traces.truncate(a.limit);
@@ -270,7 +270,7 @@ pub async fn ls(conn: &Conn, a: &Ls) -> Result<()> {
                     "sessionId": t.session_id,
                     "userId": t.user_id,
                     "tags": t.tags,
-                    "failed": t.level.as_deref() == Some("ERROR"),
+                    "failed": pistui::model::level_is_error(t.level.as_deref()),
                 })
             })
             .collect();
@@ -300,7 +300,7 @@ pub async fn ls(conn: &Conn, a: &Ls) -> Result<()> {
         if !t.tags.is_empty() {
             parts.push(format!("tags {}", runview::clean_line(&t.tags.join(","))));
         }
-        if t.level.as_deref() == Some("ERROR") {
+        if pistui::model::level_is_error(t.level.as_deref()) {
             parts.push("FAILED".into());
         }
         emit(&format!("{}\n", parts.join("  ")));

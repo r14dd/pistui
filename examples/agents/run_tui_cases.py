@@ -90,8 +90,9 @@ for case, exp in expect.items():
         fail(case, f"exit {code}" + (f" (signal {-code})" if code < 0 else ""))
     if b"panicked" in raw:
         fail(case, "panic on screen")
-    if b"\x1b]0;owned" in raw or "‮".encode() in raw or b"\x07" in raw:
-        fail(case, "data reached the terminal as a control sequence")
+    leak = LEAK.search(raw.decode("utf8", "replace"))
+    if b"\x1b]0;owned" in raw or leak:
+        fail(case, "data reached the terminal as a control sequence: " + (leak.group().encode("unicode_escape").decode() if leak else "OSC title"))
     if b"\x1b[?1049l" not in raw:
         fail(case, "did not leave the alternate screen")
     if secs > 40:
