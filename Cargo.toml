@@ -8,7 +8,6 @@ description = "Interactive UI for exploring Langfuse traces"
 repository = "https://github.com/r14dd/pistui"
 homepage = "https://github.com/r14dd/pistui"
 documentation = "https://docs.rs/pistui"
-authors = ["Riad Mukhtarov"]
 readme = "README.md"
 keywords = ["langfuse", "tracing", "llm", "observability"]
 categories = ["command-line-utilities", "development-tools"]
