@@ -231,6 +231,8 @@ pub struct TraceStats {
     pub deepest_nesting: usize,
     pub orphan_count: usize,
     pub truncated: bool,
+    /// Rows left out of the middle of a cut trace.
+    pub omitted: usize,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub model_breakdown: Vec<ModelStats>,
 }

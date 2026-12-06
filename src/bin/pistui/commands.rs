@@ -100,10 +100,10 @@ pub async fn get(conn: &Conn, a: &Get) -> Result<()> {
     };
     let (trace, mut obs, scores) = source.trace_detail(&id).await?;
     // `get` keeps this many rows; more than that and it says so
-    let cut = obs.len() > pistui::v2::MAX_TRACE_ROWS;
-    obs.truncate(pistui::v2::MAX_TRACE_ROWS);
+    let omitted = pistui::parser::window(&mut obs, pistui::v2::MAX_TRACE_ROWS);
     let (mut stats, rv) = build(&obs, &scores);
-    stats.truncated = cut;
+    stats.truncated = omitted > 0;
+    stats.omitted = omitted;
 
     if let Some(n) = a.step {
         let Some(step) = rv.by_number(n) else {
@@ -191,6 +191,7 @@ fn json_run(
         "steps": steps,
         "hiddenSteps": if opts.tree { 0 } else { rv.hidden },
         "truncated": stats.truncated,
+        "omitted": stats.omitted,
     })
 }
 

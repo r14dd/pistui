@@ -84,13 +84,11 @@ impl TraceCache {
 
         let (trace, mut observations, scores) = self.source.trace_detail(trace_id).await?;
 
-        let truncated = observations.len() > MAX_OBSERVATIONS;
-        if truncated {
-            observations.truncate(MAX_OBSERVATIONS);
-        }
+        let omitted = parser::window(&mut observations, MAX_OBSERVATIONS);
 
         let (tree, mut stats) = parser::build_tree(&observations, &scores);
-        stats.truncated = truncated;
+        stats.truncated = omitted > 0;
+        stats.omitted = omitted;
 
         let detail = CachedDetail {
             trace: trace.clone(),

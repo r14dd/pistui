@@ -632,8 +632,10 @@ pub fn render_text(trace: &Trace, stats: &TraceStats, rv: &RunView, opts: &Rende
     }
     if stats.truncated {
         out.push_str(&format!(
-            "CUT: only the first {} observations were read; the trace has more, so counts and cost cover part of it\n",
-            stats.span_count + stats.generation_count + stats.event_count
+            "CUT: {} observation{} from the middle of the run {} left out; the start and the end are shown, so counts and cost cover part of it\n",
+            stats.omitted,
+            if stats.omitted == 1 { "" } else { "s" },
+            if stats.omitted == 1 { "is" } else { "are" }
         ));
     }
     let next = rv
@@ -887,7 +889,11 @@ mod tests {
         };
         assert!(!render_text(&trace, &stats, &rv, &opts).contains("CUT"));
         stats.truncated = true;
-        assert!(render_text(&trace, &stats, &rv, &opts).contains("CUT: only the first"));
+        stats.omitted = 7;
+        assert!(
+            render_text(&trace, &stats, &rv, &opts)
+                .contains("CUT: 7 observations from the middle of the run are left out")
+        );
     }
 
     #[test]

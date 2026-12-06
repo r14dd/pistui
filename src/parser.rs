@@ -2,6 +2,20 @@ use std::collections::{HashMap, HashSet};
 
 use crate::model::{ModelStats, Observation, Score, SpanKind, SpanNode, SpanStatus, TraceStats};
 
+/// Keeps at most `cap` rows: the earliest half and the latest half by start
+/// time, since a run that fails usually fails at its end. Returns how many rows
+/// were left out of the middle.
+pub fn window(obs: &mut Vec<Observation>, cap: usize) -> usize {
+    if obs.len() <= cap {
+        return 0;
+    }
+    obs.sort_by(|a, b| a.start_time.cmp(&b.start_time));
+    let omitted = obs.len() - cap;
+    let head = cap / 2;
+    obs.drain(head..head + omitted);
+    omitted
+}
+
 pub fn build_tree(observations: &[Observation], scores: &[Score]) -> (Vec<SpanNode>, TraceStats) {
     let obs_ids: HashSet<&str> = observations.iter().map(|o| o.id.as_str()).collect();
 
@@ -147,6 +161,7 @@ fn compute_stats(roots: &[SpanNode], observations: &[Observation]) -> TraceStats
         deepest_nesting: 0,
         orphan_count: 0,
         truncated: false,
+        omitted: 0,
         model_breakdown: Vec::new(),
     };
 
@@ -611,5 +626,26 @@ mod tests {
 
         let (tree, _) = build_tree(&[r#gen], &[]);
         assert_eq!(tree[0].ttft_ms, Some(500.0));
+    }
+
+    #[test]
+    fn window_keeps_the_start_and_the_end_of_a_long_run() {
+        let mut rows: Vec<Observation> = (0..10)
+            .rev() // arrive newest first
+            .map(|i| {
+                obs(
+                    &format!("o{i}"),
+                    None,
+                    SpanKind::Span,
+                    &format!("2026-01-01T00:00:{i:02}Z"),
+                    None,
+                )
+            })
+            .collect();
+        assert_eq!(window(&mut rows, 20), 0);
+        assert_eq!(rows.len(), 10);
+        assert_eq!(window(&mut rows, 6), 4);
+        let ids: Vec<_> = rows.iter().map(|r| r.id.as_str()).collect();
+        assert_eq!(ids, ["o0", "o1", "o2", "o7", "o8", "o9"]);
     }
 }

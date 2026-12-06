@@ -229,13 +229,14 @@ fn get_says_cut_only_above_the_row_limit() {
     assert!(!out.contains("CUT"), "exactly the limit is not a cut");
     let out = stdout(&pistui(&["get", "--file", &over, "--budget", "20"]));
     assert!(
-        out.contains("CUT: only the first 5000 observations"),
+        out.contains("CUT: 1 observation from the middle of the run is left out"),
         "{}",
         &out[out.len().saturating_sub(300)..]
     );
     let json = stdout(&pistui(&["get", "--file", &over, "--json"]));
     let v: serde_json::Value = serde_json::from_str(&json).unwrap();
     assert_eq!(v["truncated"], true);
+    assert_eq!(v["omitted"], 1);
 }
 
 #[test]

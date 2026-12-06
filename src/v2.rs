@@ -321,8 +321,8 @@ impl Client {
                     ("traceId", trace_id.to_string()),
                     ("fields", TRACE_FIELDS.to_string()),
                 ],
-                // one more than `get` keeps, so a trace of exactly that size is not called cut
-                MAX_TRACE_ROWS + 1,
+                // every page we are willing to read; the caller keeps the start and the end
+                MAX_PAGES * PAGE_LIMIT as usize,
             )
             .await?;
         let trace = trace_from_rows(&rows, true).ok_or_else(|| Error::NotFound(trace_id.into()))?;

@@ -271,7 +271,10 @@ fn draw_steps(f: &mut Frame, area: Rect, app: &mut App) {
                 ));
             }
             if d.stats.truncated {
-                parts.push("CUT: trace has more rows".into());
+                parts.push(format!(
+                    "CUT: {} rows from the middle left out",
+                    d.stats.omitted
+                ));
             }
             if !tree && d.rv.hidden > 0 {
                 parts.push(format!("{} hidden", d.rv.hidden));

@@ -313,6 +313,7 @@ mod tests {
             deepest_nesting: 2,
             orphan_count: 0,
             truncated: false,
+            omitted: 0,
             model_breakdown: Vec::new(),
         }
     }
