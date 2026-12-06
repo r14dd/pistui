@@ -292,12 +292,21 @@ The target is about 55 times smaller than the raw rows and 37 times smaller
 than the official CLI with payloads. `tests/fixtures/tool_error.target.txt`
 is the target; M2's first test is to produce it from `tool_error.json`.
 
+**The page's download (`tests/fixtures/page-download.json`, the run-fails trace)**
+- Format: `{"observations": [...], "scores": [...]}`, the same rows, ids and
+  string payloads as the API capture, so `--file` reads it and the API
+  fixtures with one loader (G8). The trace id is on each row, not on the top
+  level.
+- It carries three fields the API capture lacks: `toolCalls`, `toolCallNames`
+  and `toolDefinitions` on generation rows. Langfuse already extracts the tool
+  calls out of the model output, which makes R3 (show a tool call once) a join
+  on tool-call id instead of parsing the output text.
+- It lacks the cost and price fields the API capture has.
+
 **Not measured**
 - `lftrace`. Running it against the project was blocked (third-party code
   with the project's keys). Its README says it shows no inputs or outputs, so
   it cannot name the refund arguments; unconfirmed by a run.
-- The JSON the Langfuse page's download button gives. It needs one manual
-  download of one trace from the page; `--file` (G8) must read it.
 - The MCP's size. Not installed here.
 
 ## 10. The bar
@@ -354,7 +363,8 @@ Measured on the M0 fixtures, fixed before M2 ends:
    `/api/public/health` on the work network settles it.
 2. Whether older 4.x self-hosted versions also accept a trace id with no time
    range. Cloud (4.94.0) does.
-3. The page's downloaded-JSON format, for `--file`. Needs one real download.
+3. Which API field group returns `toolCalls` / `toolCallNames` on generation
+   rows. The page's download has them; the API capture does not. Settled in M1.
 4. Risks that stay risks: Langfuse may add a trace view to its own CLI; the
    audience of Langfuse users who work in a terminal is small (the official
    CLI has 71 stars), which is why the receiver is next after release.
