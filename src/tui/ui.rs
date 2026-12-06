@@ -398,6 +398,9 @@ fn detail_text(app: &App) -> Text<'static> {
         head.push(Span::styled(format!("  {m}"), dim()));
     }
     lines.push(Line::from(head));
+    for s in &step.scores {
+        lines.push(Line::from(Span::styled(format!("score {s}"), dim())));
+    }
     let status = runview::status_text(step);
     if !status.is_empty() {
         lines.push(Line::from(Span::styled(

@@ -64,9 +64,6 @@ control bytes, valid `--json`, steps numbered 1..N, no row lost, `next:` prints,
 `ls --file` one clean line, deterministic) and `run_tui_cases.py` opens each in
 the terminal UI. `cargo test --test cases` runs the first two. It does not cover:
 
-- **Scores are fetched but never shown.** `get`, `--json` and the terminal UI
-  print no score, so an eval result such as `resolved=false` or a comment on a
-  step is invisible. The corpus has no score cases for that reason.
 - **Real framework output** beyond LangGraph and ADK: CrewAI, AutoGen,
   LlamaIndex, Vercel AI SDK, the OpenAI Agents SDK, Pydantic AI. Their tool-call
   and message shapes are guessed from three model formats in the corpus.

@@ -111,6 +111,11 @@ pub fn build_tree(observations: &[Observation], scores: &[Score]) -> (Vec<SpanNo
     roots.sort_by(|a, b| time_key(&a.start_time).cmp(&time_key(&b.start_time)));
 
     let mut stats = compute_stats(&roots, observations);
+    stats.scores = scores
+        .iter()
+        .filter(|s| s.observation_id.is_none())
+        .cloned()
+        .collect();
     stats.orphan_count = orphan_count;
     (roots, stats)
 }
@@ -317,6 +322,7 @@ fn compute_stats(roots: &[SpanNode], observations: &[Observation]) -> TraceStats
         orphan_count: 0,
         truncated: false,
         omitted: 0,
+        scores: Vec::new(),
         model_breakdown: Vec::new(),
     };
 

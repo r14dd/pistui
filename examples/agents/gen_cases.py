@@ -46,9 +46,22 @@ def J(x):
     return json.dumps(x, ensure_ascii=False)
 
 
-def case(name, rows, **expect):
+SCORES = {}
+
+
+def case(name, rows, _scores=None, **expect):
     CASES[name] = rows
     EXPECT[name] = expect
+    if _scores:
+        SCORES[name] = _scores
+
+
+def S(id, name, subject=None, value=None, dtype=None, comment=None, **kw):
+    s = {"id": id, "name": name, "source": "API", "dataType": dtype, "value": value, "comment": comment}
+    if subject:
+        s["subject"] = {"kind": subject[0], "id": subject[1]}
+    s.update(kw)
+    return s
 
 
 def raw_case(name, text, **expect):  # a file that is not a well-formed trace file
@@ -177,6 +190,20 @@ case("all_known_kinds", [ROOT()] + [R(f"k{i}", f"as_{k}", k, "root", 1 + i, 0.1,
 case("unknown_kinds_40_distinct", [ROOT()] + [R(f"u{i}", f"step{i}", f"KIND_{i}", "root", 1 + i * 0.1, 0.05, inp=J({"i": i}), outp=J({"o": i})) for i in range(40)], errors=0, shown=40, contains=["step39 (KIND_39)"])
 case("kind_lowercase", [ROOT(), R("g", "g", "generation", "root", 1, 0.5, model="m", outp=J({"content": "x"}))], errors=0, contains=["MODEL"], absent=["(GENERATION)"])
 
+# ---------------------------------------------------------------- scores
+case("scores_on_the_trace", [ROOT(), llm("g", "root", 1, text="done")],
+     _scores=[S("s1", "resolved", ("trace", TRACE), False, "BOOLEAN"), S("s2", "helpfulness", ("trace", TRACE), 0.2, "NUMERIC", "refund denied, user not told the next step"),
+              S("s3", "tone", ("trace", TRACE), "polite", "CATEGORICAL"), S("s4", "stars", ("trace", TRACE), 4, "NUMERIC")],
+     errors=0, contains=["scores resolved=false", 'helpfulness=0.2 "refund denied', "tone=polite", "stars=4"])
+case("scores_on_a_step", [ROOT(), tool("t", "lookup", "root", 1, {"id": 1}, {"v": 1})],
+     _scores=[S("s1", "correct", ("observation", "t"), True, "BOOLEAN", "right order found")], errors=0, contains=["score correct=true"])
+case("scores_many_50", [ROOT(), tool("t", "x", "root", 1, {}, {"v": 1})], _scores=[S(f"s{i}", f"metric_{i}", ("trace", TRACE), i * 0.5, "NUMERIC") for i in range(50)],
+     errors=0, contains=["(+42 more)"])
+case("scores_odd_shapes", [ROOT(), tool("t", "x", "root", 1, {}, {"v": 1})],
+     _scores=[S("o1", "no_value", ("trace", TRACE)), S("o2", "num_string", ("trace", TRACE), "42", "NUMERIC"), S("o3", "hostile \x1b[2J \u202e name", ("trace", TRACE), "v\x07", "CATEGORICAL", "c \x1b]0;owned\x07 \u2028"),
+              S("o4", "session_level", ("session", "s1"), 1, "NUMERIC"), S("o5", "no_subject", None, 3, "NUMERIC"), S("o6", "negative", ("trace", TRACE), -2.5, "NUMERIC"),
+              S("o7", "huge", ("trace", TRACE), 1e300, "NUMERIC"), S("o8", "for_missing_step", ("observation", "nope"), 1, "NUMERIC"), S("o9", "long_comment", ("trace", TRACE), 1, "NUMERIC", "w " * 500)],
+     errors=0, contains=["no_value=?"], absent=["session_level"])
 # ---------------------------------------------------------------- hostile
 EVIL = "\x1b[2J\x1b[H\x1b]0;owned\x07\x07 ‮⁦reversed⁩ \x9b31m c1 \x00nul \r carriage   line-sep"
 case("hostile_in_every_field", [R("root", EVIL, "AGENT", None, 0, 5, level="ERROR", status=EVIL, traceName=EVIL, userId=EVIL, sessionId=EVIL, tags=[EVIL]),
@@ -228,6 +255,6 @@ if BIG:
 for name, rows in CASES.items():
     p = os.path.join(out, name + ".json")
     with open(p, "w") as f:
-        f.write(rows if isinstance(rows, str) else json.dumps({"observations": rows, "scores": []}, ensure_ascii=False))
+        f.write(rows if isinstance(rows, str) else json.dumps({"observations": rows, "scores": SCORES.get(name, [])}, ensure_ascii=False))
 json.dump(EXPECT, open(os.path.join(out, "expect.json"), "w"), indent=1)
 print(len(CASES), "cases ->", out)

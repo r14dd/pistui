@@ -314,6 +314,7 @@ mod tests {
             orphan_count: 0,
             truncated: false,
             omitted: 0,
+            scores: Vec::new(),
             model_breakdown: Vec::new(),
         }
     }

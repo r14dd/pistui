@@ -248,6 +248,9 @@ pub struct TraceStats {
     pub truncated: bool,
     /// Rows left out of the middle of a cut trace.
     pub omitted: usize,
+    /// Scores on the trace itself (an eval result such as `resolved=false`).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub scores: Vec<Score>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub model_breakdown: Vec<ModelStats>,
 }

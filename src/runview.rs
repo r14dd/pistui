@@ -16,7 +16,7 @@
 use serde::Serialize;
 use serde_json::Value;
 
-use crate::model::{SpanKind, SpanNode, SpanStatus, Trace, TraceStats};
+use crate::model::{Score, SpanKind, SpanNode, SpanStatus, Trace, TraceStats};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize)]
 #[serde(rename_all = "lowercase")]
@@ -78,6 +78,8 @@ pub struct Step {
     pub health: Health,
     /// The sub-agent this step ran under, when the run has more than one.
     pub lane: Option<String>,
+    /// Scores recorded on this step, as text.
+    pub scores: Vec<String>,
     pub message: Option<String>,
     pub input: Option<Value>,
     pub output: Option<Value>,
@@ -306,6 +308,7 @@ fn walk(nodes: &[SpanNode], depth: usize, lane: Option<&str>, out: &mut Vec<Step
             cost: node.cost,
             health,
             lane: own_lane.map(clean_line),
+            scores: node.scores.iter().map(score_text).collect(),
             message: failure_message(node, health, warn).map(|m| clean_line(&m)),
             input: node.input.clone(),
             // a tool's result, not the framework's message object around it
@@ -661,6 +664,9 @@ fn step_line(step: &Step, opts: &RenderOpts, indent: usize) -> String {
     if !status.is_empty() {
         parts.push(status);
     }
+    if !step.scores.is_empty() {
+        parts.push(format!("score {}", step.scores.join("  ")));
+    }
     if !meta.is_empty() {
         parts.push(meta.join("  "));
     }
@@ -673,6 +679,23 @@ fn short_time(ts: &str) -> String {
 }
 
 /// The header lines: what trace this is, how big, how it ended.
+/// A score as one short piece of text: `resolved=false`, `helpfulness=0.2 "the
+/// comment"`. A comment is cut; the whole score is on the step.
+pub fn score_text(s: &Score) -> String {
+    let value = match (&s.string_value, s.value) {
+        (Some(t), _) => clean_line(t),
+        (None, Some(v)) if s.data_type.as_deref() == Some("BOOLEAN") => (v != 0.0).to_string(),
+        (None, Some(v)) if v.fract() == 0.0 && v.abs() < 1e15 => format!("{v:.0}"),
+        (None, Some(v)) => format!("{v}"),
+        (None, None) => "?".into(),
+    };
+    let mut out = format!("{}={value}", clean_line(&s.name));
+    if let Some(c) = s.comment.as_deref().filter(|c| !c.is_empty()) {
+        out.push_str(&format!(" \"{}\"", clip(&clean_line(c), 80)));
+    }
+    out
+}
+
 pub fn header(trace: &Trace, stats: &TraceStats, rv: &RunView) -> String {
     let mut first = vec![
         format!("trace {}", trace.id),
@@ -722,6 +745,16 @@ pub fn header(trace: &Trace, stats: &TraceStats, rv: &RunView) -> String {
     }
     if !second.is_empty() {
         lines.push(second.join("  "));
+    }
+    if !stats.scores.is_empty() {
+        let shown: Vec<String> = stats.scores.iter().take(8).map(score_text).collect();
+        let more = stats.scores.len().saturating_sub(8);
+        let tail = if more > 0 {
+            format!("  (+{more} more)")
+        } else {
+            String::new()
+        };
+        lines.push(format!("scores {}{tail}", shown.join("  ")));
     }
     lines.join("\n")
 }
@@ -829,6 +862,9 @@ pub fn render_step(step: &Step) -> String {
     let status = status_text(step);
     if !status.is_empty() {
         out.push_str(&format!("{status}\n"));
+    }
+    for s in &step.scores {
+        out.push_str(&format!("score {s}\n"));
     }
     if step.tokens_in.is_some() || step.tokens_out.is_some() {
         out.push_str(&format!(
@@ -1225,6 +1261,7 @@ mod tests {
             cost: None,
             health,
             lane: None,
+            scores: Vec::new(),
             message: None,
             input,
             output: None,
