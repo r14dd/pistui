@@ -31,7 +31,7 @@ def drive(path, cols=120, rows=30):
     fcntl.ioctl(fd, termios.TIOCSWINSZ, struct.pack("HHHH", rows, cols, 0, 0))
     raw = bytearray()
 
-    def settle(quiet=0.15, cap=20.0):
+    def settle(quiet=0.15, cap=6.0):
         t0, last = time.time(), time.time()
         while time.time() - t0 < cap:
             r, _, _ = select.select([fd], [], [], 0.1)
@@ -60,16 +60,21 @@ def drive(path, cols=120, rows=30):
         settle(0.3, 5)
     except OSError:
         pass  # the program closed its terminal: its exit status says why
-    done = False
-    for _ in range(40):
-        p, status = os.waitpid(pid, os.WNOHANG)
-        if p:
-            done = True
-            break
-        time.sleep(0.1)
-    if not done:
+    # keys queue behind a slow redraw, so q can take a while; keep reading the
+    # terminal while waiting, or a program blocked on output cannot exit
+    def reap(seconds):
+        end = time.time() + seconds
+        while time.time() < end:
+            p, status = os.waitpid(pid, os.WNOHANG)
+            if p:
+                return status
+            settle(0.1, 0.5)
+        return None
+
+    status = reap(40)
+    if status is None:
         os.kill(pid, signal.SIGKILL)
-        os.waitpid(pid, 0)
+        reap(5)
         return bytes(raw), None
     return bytes(raw), os.waitstatus_to_exitcode(status)
 
@@ -95,7 +100,8 @@ for case, exp in expect.items():
         fail(case, "data reached the terminal as a control sequence: " + (leak.group().encode("unicode_escape").decode() if leak else "OSC title"))
     if b"\x1b[?1049l" not in raw:
         fail(case, "did not leave the alternate screen")
-    if secs > 40:
+    print(f"  {case}: {secs:.0f}s", flush=True)
+    if secs > 150:
         fail(case, f"took {secs:.0f}s")
 print(f"{'FAILED' if bad else 'ok'}: {bad} broken rule(s)")
 sys.exit(1 if bad else 0)

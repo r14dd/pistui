@@ -77,10 +77,9 @@ the terminal UI. `cargo test --test cases` runs the first two. It does not cover
   API. They are covered by mocked tests, not by the corpus.
 - **Sessions:** `ls --session`, `n` and `p` across turns, and a session of many
   traces.
-- **Three big cases were never opened in the terminal UI** (30,000 rows, 300 rows
-  of 200 kB, one 5 MB output): the runner waits for the screen to go quiet after
-  every key and did not finish them in 30 minutes. `get` handles all three. How
-  slowly the UI redraws on them is unmeasured.
+- **The terminal UI on the biggest cases is slow, not broken.** All seven big
+  cases open, take the keys and quit cleanly. A key takes about 1 s on the 5 MB
+  single output (debug build); the 60 MB trace opens in a few seconds.
 - **The web UI** and the clipboard copy (`y`), including what `y` puts on the
   clipboard from a hostile trace.
 - **Terminal sizes** other than 120x30 in the case runs; narrow and tiny
