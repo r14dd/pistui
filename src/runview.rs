@@ -612,6 +612,12 @@ pub fn render_text(trace: &Trace, stats: &TraceStats, rv: &RunView, opts: &Rende
             if rv.hidden == 1 { "" } else { "s" }
         ));
     }
+    if stats.truncated {
+        out.push_str(&format!(
+            "CUT: only the first {} observations were read; the trace has more, so counts and cost cover part of it\n",
+            stats.span_count + stats.generation_count + stats.event_count
+        ));
+    }
     let next = rv
         .visible()
         .find(|s| s.health == Health::Failed)
@@ -850,6 +856,20 @@ mod tests {
         let text = render_step(&step);
         assert!(text.contains("\"status\": \"processing\""), "{text}");
         assert!(!text.contains("additional_kwargs"), "{text}");
+    }
+
+    #[test]
+    fn a_cut_trace_says_so() {
+        let (trace, mut stats, rv) = load("tool_error");
+        let opts = RenderOpts {
+            tree: false,
+            errors_only: false,
+            full: false,
+            budget: 80,
+        };
+        assert!(!render_text(&trace, &stats, &rv, &opts).contains("CUT"));
+        stats.truncated = true;
+        assert!(render_text(&trace, &stats, &rv, &opts).contains("CUT: only the first"));
     }
 
     #[test]

@@ -19,7 +19,7 @@ use crate::model::{Error, Observation, Result, Score, SpanKind, Trace, Usage};
 const PAGE_LIMIT: u32 = 1000;
 const MAX_PAGES: usize = 20;
 /// Most rows read for one trace. The cache truncates further.
-const MAX_TRACE_ROWS: usize = 5000;
+pub const MAX_TRACE_ROWS: usize = 5000;
 /// Most traces listed.
 const MAX_LIST_ROWS: usize = 1000;
 /// How far back the trace list reaches. The API wants queries bounded in time.

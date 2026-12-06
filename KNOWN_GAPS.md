@@ -37,8 +37,10 @@ delete one because it is inconvenient. Last updated 2026-12-06.
 
 ## The run view
 
-- **A trace over 5,000 observations is cut without saying so** in `get`; its
-  cost is then summed over the part that was read.
+- **Long traces are cut, and now say so, but at two sizes.** `get` reads up to
+  5,000 observations, the terminal UI and web UI 2,000. Both print or show CUT;
+  cost and counts then cover the part read. Checked with a test, not on a real
+  trace that long. On the legacy API `get` warns at 5,000 although it reads all.
 - **`ls --errors` needs the current API.** On the legacy API it refuses, since
   that API does not say which traces failed.
 - **WARNING-level steps are not flagged.** Only ERROR steps, and tools whose

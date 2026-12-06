@@ -197,6 +197,9 @@ fn draw_steps(f: &mut Frame, area: Rect, app: &mut App) {
                     if d.rv.origins == 1 { "" } else { "s" }
                 ));
             }
+            if d.stats.truncated {
+                parts.push("CUT: trace has more rows".into());
+            }
             if !tree && d.rv.hidden > 0 {
                 parts.push(format!("{} hidden", d.rv.hidden));
             }
