@@ -19,7 +19,6 @@ when its fix is committed with a test.
 - **`get` output has no size budget.** 5,000 rows print about 2,200 lines.
 - **The terminal UI is slow on a 2,000-row view:** about 1.4 s per key and 4.5 s
   to first view on the 34 MB trace. Measured on a debug build only.
-- **A step whose parent is missing** is listed at the end, out of time order.
 - **An empty output prints a dangling `->`.**
 - **A model call for a tool that never ran** is not flagged.
 - **Bidi override characters (U+202E) and C1 controls** may reach the terminal

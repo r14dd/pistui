@@ -1,6 +1,6 @@
 """Synthetic monster trace: multi-agent LangGraph-ish run, in page-download format.
 usage: gen_monster.py OUT.json [workers=40]   (rows ~ 65 * workers)"""
-import json, random, sys, datetime as dt
+import json, os, random, sys, datetime as dt
 
 out = sys.argv[1]
 WORKERS = int(sys.argv[2]) if len(sys.argv) > 2 else 40
@@ -45,7 +45,8 @@ def j(x):
     return json.dumps(x, ensure_ascii=False)
 
 
-SYSTEM = "You are a careful research supervisor. " + "Follow the policy. " * 300  # ~6 kB, repeated in every prompt
+SMALL = os.environ.get("SMALL") == "1"  # fixture size: short prompts, small blob
+SYSTEM = "You are a careful research supervisor. " + "Follow the policy. " * (6 if SMALL else 300)
 
 
 def llm(parent, start, dur, calls, text="", level="DEFAULT", status="", model="gpt-4.1", reasoning=False):
@@ -99,9 +100,9 @@ for w in range(WORKERS):
         tool(tc_, "fetch_shard", clock + 2.0, 0.2, {"shard": w, "page": 1}, "", cid + "b", level="ERROR", status="429 Too Many Requests")
         tool(tc_, "fetch_shard", clock + 2.6, 0.4, {"shard": w, "page": 1}, {"rows": 3}, cid + "c")
     elif kind == 1:  # huge output (300 kB), cut expected
-        tool(tc_, "fetch_shard", clock + 1.7, 0.9, {"shard": w, "page": 1}, {"rows": [{"id": i, "blob": "x" * 60} for i in range(3500)]}, cid)
+        tool(tc_, "fetch_shard", clock + 1.7, 0.9, {"shard": w, "page": 1}, {"rows": [{"id": i, "blob": "x" * 60} for i in range(40 if SMALL else 3500)]}, cid)
     elif kind == 2:  # hostile text: ANSI escapes, OSC title, bell, RTL, emoji, wide CJK, NULs, no-space line
-        evil = "\x1b[2J\x1b[Hpwned\x1b]0;owned title\x07\x07 ‮evil‬ 😀 日本語テキスト \x00\x01 " + "A" * 4000
+        evil = "\x1b[2J\x1b[Hpwned\x1b]0;owned title\x07\x07 ‮evil‬ 😀 日本語テキスト \x00\x01 " + "A" * (200 if SMALL else 4000)
         tool(tc_, "fetch_shard", clock + 1.7, 0.3, {"shard": w, "note": evil[:80]}, evil, cid, raw=True)
     elif kind == 3:  # text that looks like a number / json-ish
         tool(tc_, "fetch_shard", clock + 1.7, 0.3, {"shard": w}, "007", cid, raw=True)

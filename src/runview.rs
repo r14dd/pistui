@@ -93,19 +93,22 @@ pub struct RunView {
     pub hidden: usize,
     /// Steps where an error started.
     pub origins: usize,
+    /// Indexes into `steps` of the shown ones, in run order (by start time).
+    pub order: Vec<usize>,
 }
 
 impl RunView {
     pub fn visible(&self) -> impl Iterator<Item = &Step> {
-        self.steps.iter().filter(|s| s.shown())
+        self.order.iter().map(|&i| &self.steps[i])
     }
 
     pub fn shown_count(&self) -> usize {
-        self.steps.len() - self.hidden
+        self.order.len()
     }
 
     pub fn by_number(&self, n: usize) -> Option<&Step> {
-        self.visible().find(|s| s.n == Some(n))
+        let i = *self.order.get(n.checked_sub(1)?)?;
+        Some(&self.steps[i])
     }
 }
 
@@ -165,21 +168,21 @@ fn has_payload(n: &SpanNode) -> bool {
 pub fn build(tree: &[SpanNode]) -> RunView {
     let mut steps = Vec::new();
     walk(tree, 0, &mut steps);
-    let mut next = 1;
-    let mut hidden = 0;
-    for s in &mut steps {
-        if s.n == Some(0) {
-            s.n = Some(next);
-            next += 1;
-        } else {
-            hidden += 1;
-        }
+    // Numbered in the order things started, not in tree order: a step whose
+    // parent is missing, or a branch that ran in parallel, still lands where
+    // it happened. Equal start times keep tree order.
+    let mut order: Vec<usize> = (0..steps.len()).filter(|&i| steps[i].n.is_some()).collect();
+    order.sort_by(|&a, &b| steps[a].start_time.cmp(&steps[b].start_time));
+    for (rank, &i) in order.iter().enumerate() {
+        steps[i].n = Some(rank + 1);
     }
+    let hidden = steps.len() - order.len();
     let origins = steps.iter().filter(|s| s.health == Health::Failed).count();
     RunView {
         steps,
         hidden,
         origins,
+        order,
     }
 }
 
@@ -595,10 +598,13 @@ pub fn render_text(trace: &Trace, stats: &TraceStats, rv: &RunView, opts: &Rende
     out.push_str("\n\n");
     let keep = opts.errors_only.then(|| error_context(rv));
     let mut lines = 0;
-    for (i, s) in rv.steps.iter().enumerate() {
-        if !opts.tree && !s.shown() {
-            continue;
-        }
+    let index: Vec<usize> = if opts.tree {
+        (0..rv.steps.len()).collect()
+    } else {
+        rv.order.clone()
+    };
+    for i in index {
+        let s = &rv.steps[i];
         if let Some(k) = &keep
             && !k[i]
         {
