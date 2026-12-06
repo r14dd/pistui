@@ -8,16 +8,6 @@ See what your AI agent did, in the terminal.
 
 ![MIT/Apache-2.0](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue)
 
-## Try it in 30 seconds, no account needed
-
-From a clone of this repository:
-
-```
-pistui get --file tests/fixtures/tool_error.json
-```
-
-That prints the run below. It is a made-up support agent that tried to refund an order and was refused.
-
 ## Install
 
 ```
@@ -25,6 +15,16 @@ cargo install --git https://github.com/r14dd/pistui
 ```
 
 This needs [Rust](https://rustup.rs) and compiles from source, which takes a few minutes. Tagged releases will also carry one prebuilt binary each for macOS and static Linux, with a `.sha256` file: copy the binary onto your `PATH` and check it with `shasum -a 256 -c pistui-*.tar.gz.sha256`. No release has been published yet.
+
+## Try it in 30 seconds, no account needed
+
+After installing, from a clone of this repository (or `cargo run --` in place of `pistui`):
+
+```
+pistui get --file tests/fixtures/tool_error.json
+```
+
+That prints the run below. It is a made-up support agent that tried to refund an order and was refused.
 
 ## Connect to Langfuse
 
@@ -94,7 +94,30 @@ next: pistui get db9902e7bdee67af4dd47931c0601f67 --step 4
 | `CUT: only the first N observations were read` | The trace is longer than pistui reads (5,000 rows in `get`). Counts and cost cover the part read. |
 | `next: pistui get ...` | The command for the first failed step, or for the last step if nothing failed. |
 
-`pistui ls` prints one trace per line: id, start time (UTC), duration, name, then `session`, `tags`, and `FAILED` when the whole trace ended in an error. A trace whose tool failed but whose agent carried on shows no `FAILED` there; `get` shows its `1 error`.
+`pistui ls` prints one trace per line:
+
+```
+3ff82546851cb9c1ce06e610d40b0cd6  2026-12-06 07:22:10  11ms  support-agent  session run_fails-8d02ec  tags crash,synthetic,error  FAILED
+```
+
+Left to right: trace id, start time (UTC; `get` writes the same time with a `Z`), duration, name, `session` (one conversation), `tags`, and `FAILED` when the whole trace ended in an error. A trace whose tool failed but whose agent carried on shows no `FAILED` there; `get` shows its `1 error`.
+
+`pistui get TRACE_ID --step 4` prints one step in full:
+
+```
+step 4  TOOL  issue_refund  1ms
+ERROR 403 Forbidden: refunds above 100.00 need manager approval
+
+input:
+{
+  "order_id": "A-1002",
+  "amount": 129.0
+}
+
+output: none recorded
+```
+
+`input` and `output` are exactly what the agent recorded. `output: none recorded` means the agent sent none for this step.
 
 ### Flags
 
