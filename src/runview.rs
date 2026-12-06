@@ -714,6 +714,17 @@ pub fn error_context(rv: &RunView) -> Vec<bool> {
     keep
 }
 
+/// The failure to read first. A failure after the last model call is where the
+/// run ended, so it wins; otherwise the earliest failure that was not retried.
+pub fn origin_to_read(rv: &RunView) -> Option<&Step> {
+    let last_failed = rv.visible().filter(|s| s.health == Health::Failed).last()?;
+    let last_model = rv.visible().filter(|s| s.kind == StepKind::Model).last();
+    match last_model {
+        Some(m) if m.n > last_failed.n => rv.visible().find(|s| s.health == Health::Failed),
+        _ => Some(last_failed),
+    }
+}
+
 pub fn render_text(trace: &Trace, stats: &TraceStats, rv: &RunView, opts: &RenderOpts) -> String {
     let mut out = header(trace, stats, rv);
     out.push_str("\n\n");
@@ -756,10 +767,7 @@ pub fn render_text(trace: &Trace, stats: &TraceStats, rv: &RunView, opts: &Rende
             if stats.omitted == 1 { "is" } else { "are" }
         ));
     }
-    let next = rv
-        .visible()
-        .find(|s| s.health == Health::Failed)
-        .or_else(|| rv.visible().last());
+    let next = origin_to_read(rv).or_else(|| rv.visible().last());
     match next {
         Some(s) => out.push_str(&format!(
             "next: pistui get {} --step {}\n",
@@ -1154,5 +1162,15 @@ mod tests {
         );
         assert_eq!(clean("x\u{202e}evil\u{202c}"), "x\u{fffd}evil\u{fffd}");
         assert_eq!(clean("ok\n\t日本語 😀"), "ok\n\t日本語 😀");
+    }
+
+    #[test]
+    fn next_points_at_where_the_run_ended_when_a_failure_did_that() {
+        // monster: the first failure (a worker's shard) is followed by more work; the escalation is last
+        let (_, _, rv) = load("monster");
+        assert_eq!(origin_to_read(&rv).unwrap().name, "escalate");
+        // tool_error: the model answers after the failure, so the failure itself is the origin
+        let (_, _, rv) = load("tool_error");
+        assert_eq!(origin_to_read(&rv).unwrap().name, "issue_refund");
     }
 }

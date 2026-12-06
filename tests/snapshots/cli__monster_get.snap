@@ -64,4 +64,4 @@ session monster-session  user user-monster  tags synthetic,monster
 57  TOOL   [aggregator]  escalate  {"to":"oncall"}  ERROR PagerDuty 403: integration key revoked  1.0s
 
 69 wrapper steps hidden (--tree shows them)
-next: pistui get feedfacefeedfacefeedfacefeedface --step 20
+next: pistui get feedfacefeedfacefeedfacefeedface --step 57
