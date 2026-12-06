@@ -17,8 +17,6 @@ when its fix is committed with a test.
   directly under the root, when there are two or more differently named ones
   (a LangGraph run repeats one name and gets none). Agents that share a name, sit
   deeper, or are not typed AGENT get no labels.
-- **A retried failure leaves its parents marked "propagated"** in `--tree`, as
-  Langfuse recorded them, though the error count says 0.
 - **The terminal UI and the web UI read every page of a long trace** (up to
   20,000 rows) to show its end, then keep 2,000.
 - **`e` skips retried steps; `get --errors` lists them.**

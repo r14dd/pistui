@@ -82,6 +82,11 @@ for case, exp in expect.items():
     nums = [s["n"] for s in allj["steps"]]
     if nums != list(range(1, len(nums) + 1)):
         fail(case, f"step numbers are not 1..N: {nums[:8]}…")
+    if exp.get("calm_wrappers"):
+        treej = json.loads(sh(["get", "--file", f, "--json", "--tree", "--all"])[1])["steps"]
+        loud = [s["name"] for s in treej if s["health"] == "propagated"]
+        if loud:
+            fail(case, f"wrappers still propagated after a retry: {loud}")
     if "order" in exp:
         names = [s["name"] for s in allj["steps"]]
         if names != exp["order"]:

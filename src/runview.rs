@@ -241,7 +241,26 @@ fn mark_retried(steps: &mut [Step], order: &[usize]) -> usize {
     for &i in &recovered {
         steps[i].health = Health::Retried;
     }
+    clear_recovered_carriers(steps);
     recovered.len()
+}
+
+/// A step marked failed only because a step inside it failed is no longer in
+/// error once every failure inside it was retried away.
+fn clear_recovered_carriers(steps: &mut [Step]) {
+    for i in 0..steps.len() {
+        if steps[i].health != Health::Propagated {
+            continue;
+        }
+        let depth = steps[i].depth;
+        let still_failing = steps[i + 1..]
+            .iter()
+            .take_while(|s| s.depth > depth)
+            .any(|s| s.health == Health::Failed);
+        if !still_failing {
+            steps[i].health = Health::Retried;
+        }
+    }
 }
 
 /// The agents directly under the root are the lanes of a run. A run with one

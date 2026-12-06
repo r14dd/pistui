@@ -133,6 +133,13 @@ case("code_only_status_cause_in_output", [ROOT(), tool("t", "restart", "root", 1
      errors=1, contains=["denied: need operator"])
 case("error_in_output_not_marked", [ROOT(), tool("t", "lookup", "root", 1, {}, {"error": "not found"})], errors=0, contains=["WARN not found"])
 case("warning_level", [ROOT(), tool("t", "fetch", "root", 1, {}, {"rows": 0}, level="WARNING", status="empty")], errors=0, contains=["WARN empty"])
+# LangGraph marks every ancestor ERROR when a tool inside fails, even if the call is retried and the run goes on
+case("retry_inside_failed_wrappers", [R("root", "run", "AGENT", None, 0, 9, level="ERROR", status="1 error"), R("n", "agent", "AGENT", "root", 1, 5, level="ERROR"), R("c", "tools", "CHAIN", "n", 1, 4, level="ERROR"),
+      tool("a", "api", "c", 1, {"q": 1}, "", level="ERROR", status="429"), tool("b", "api", "c", 2, {"q": 1}, {"ok": 1}), llm("g", "root", 6, text="done")],
+     errors=0, retried=1, calm_wrappers=True)
+case("retry_then_real_failure_keeps_wrappers_in_error", [R("root", "run", "AGENT", None, 0, 9, level="ERROR"), R("n", "agent", "AGENT", "root", 1, 5, level="ERROR"),
+      tool("a", "api", "n", 1, {"q": 1}, "", level="ERROR", status="429"), tool("b", "api", "n", 2, {"q": 1}, {"ok": 1}), tool("x", "pay", "n", 3, {"p": 1}, "", level="ERROR", status="declined")],
+     errors=1, retried=1)
 case("model_rate_limit_then_ok", [ROOT(), R("g1", "ChatModel", "GENERATION", "root", 1, 0.2, model="m", level="ERROR", status="429 rate limited", inp=J([{"role": "user", "content": "q"}])),
                                   R("g2", "ChatModel", "GENERATION", "root", 2, 0.5, model="m", inp=J([{"role": "user", "content": "q"}]), outp=J({"role": "assistant", "content": "done"}))],
      errors=0, retried=1)
