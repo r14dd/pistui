@@ -121,6 +121,11 @@ pub async fn get(conn: &Conn, a: &Get) -> Result<()> {
         errors_only: a.errors,
         full: a.full,
         budget: a.budget,
+        max_steps: if a.all {
+            usize::MAX
+        } else {
+            runview::MAX_STEPS
+        },
     };
     if a.json {
         emit(&format!(
@@ -139,15 +144,17 @@ fn json_run(
     rv: &RunView,
     opts: &RenderOpts,
 ) -> serde_json::Value {
-    let keep = opts.errors_only.then(|| runview::error_context(rv));
-    let index: Vec<usize> = if opts.tree {
-        (0..rv.steps.len()).collect()
-    } else {
-        rv.order.clone()
-    };
-    let steps: Vec<_> = index
+    let rows = runview::selection(rv, opts);
+    let omitted: usize = rows
+        .iter()
+        .map(|r| if let runview::Row::Gap(n) = r { *n } else { 0 })
+        .sum();
+    let steps: Vec<_> = rows
         .into_iter()
-        .filter(|&i| keep.as_ref().is_none_or(|k| k[i]))
+        .filter_map(|r| match r {
+            runview::Row::Step(i) => Some(i),
+            runview::Row::Gap(_) => None,
+        })
         .map(|i| {
             let s = &rv.steps[i];
             let mut step = json!({
@@ -192,6 +199,7 @@ fn json_run(
         "hiddenSteps": if opts.tree { 0 } else { rv.hidden },
         "truncated": stats.truncated,
         "omitted": stats.omitted,
+        "stepsLeftOut": omitted,
     })
 }
 

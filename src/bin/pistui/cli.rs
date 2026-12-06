@@ -101,6 +101,10 @@ pub struct Get {
     #[arg(long)]
     pub json: bool,
 
+    /// Print every step, however long the run
+    #[arg(long)]
+    pub all: bool,
+
     /// Characters a payload may take before it is cut
     #[arg(long, value_name = "CHARS", default_value_t = 110)]
     pub budget: usize,

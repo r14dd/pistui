@@ -15,7 +15,6 @@ when its fix is committed with a test.
   was read. The legacy API reads every page, so it has no ceiling.
 - **The flat view does not say which agent a step belongs to** when a run has
   many workers or sub-agents.
-- **`get` output has no size budget.** 5,000 rows print about 2,200 lines.
 - **The terminal UI is slow on a 2,000-row view:** about 1.4 s per key and 4.5 s
   to first view on the 34 MB trace. Measured on a debug build only.
 - **An empty output prints a dangling `->`.**

@@ -401,6 +401,54 @@ pub struct RenderOpts {
     pub full: bool,
     /// Characters a payload may take before it is cut.
     pub budget: usize,
+    /// Steps printed before the middle of a long run is left out.
+    pub max_steps: usize,
+}
+
+/// Steps a default `get` prints before it leaves out the middle of the run.
+pub const MAX_STEPS: usize = 300;
+
+/// One line of a printed run: a step, or a stretch left out.
+pub enum Row {
+    Step(usize),
+    Gap(usize),
+}
+
+/// The steps to print, as indexes into `rv.steps`, in order. A run longer than
+/// `max_steps` keeps its first and last third and every failure; the rest
+/// becomes gaps that say how many steps they hide.
+pub fn selection(rv: &RunView, opts: &RenderOpts) -> Vec<Row> {
+    let keep = opts.errors_only.then(|| error_context(rv));
+    let index: Vec<usize> = if opts.tree {
+        (0..rv.steps.len()).collect()
+    } else {
+        rv.order.clone()
+    }
+    .into_iter()
+    .filter(|&i| keep.as_ref().is_none_or(|k| k[i]))
+    .collect();
+    if index.len() <= opts.max_steps {
+        return index.into_iter().map(Row::Step).collect();
+    }
+    let edge = opts.max_steps / 3;
+    let mut rows = Vec::new();
+    let mut gap = 0;
+    for (pos, &i) in index.iter().enumerate() {
+        let show = pos < edge || pos >= index.len() - edge || rv.steps[i].health == Health::Failed;
+        if show {
+            if gap > 0 {
+                rows.push(Row::Gap(gap));
+                gap = 0;
+            }
+            rows.push(Row::Step(i));
+        } else {
+            gap += 1;
+        }
+    }
+    if gap > 0 {
+        rows.push(Row::Gap(gap));
+    }
+    rows
 }
 
 impl Default for RenderOpts {
@@ -410,6 +458,7 @@ impl Default for RenderOpts {
             errors_only: false,
             full: false,
             budget: 110,
+            max_steps: MAX_STEPS,
         }
     }
 }
@@ -651,23 +700,20 @@ pub fn error_context(rv: &RunView) -> Vec<bool> {
 pub fn render_text(trace: &Trace, stats: &TraceStats, rv: &RunView, opts: &RenderOpts) -> String {
     let mut out = header(trace, stats, rv);
     out.push_str("\n\n");
-    let keep = opts.errors_only.then(|| error_context(rv));
     let mut lines = 0;
-    let index: Vec<usize> = if opts.tree {
-        (0..rv.steps.len()).collect()
-    } else {
-        rv.order.clone()
-    };
-    for i in index {
-        let s = &rv.steps[i];
-        if let Some(k) = &keep
-            && !k[i]
-        {
-            continue;
+    for row in selection(rv, opts) {
+        match row {
+            Row::Step(i) => {
+                let s = &rv.steps[i];
+                let indent = if opts.tree { s.depth * 2 } else { 0 };
+                out.push_str(&step_line(s, opts, indent));
+                out.push('\n');
+            }
+            Row::Gap(n) => out.push_str(&format!(
+                "    … {n} more step{} (--all prints every step)\n",
+                if n == 1 { "" } else { "s" }
+            )),
         }
-        let indent = if opts.tree { s.depth * 2 } else { 0 };
-        out.push_str(&step_line(s, opts, indent));
-        out.push('\n');
         lines += 1;
     }
     if lines == 0 {
@@ -941,6 +987,7 @@ mod tests {
             errors_only: false,
             full: false,
             budget: 80,
+            max_steps: MAX_STEPS,
         };
         assert!(!render_text(&trace, &stats, &rv, &opts).contains("CUT"));
         stats.truncated = true;
@@ -1032,5 +1079,40 @@ mod tests {
         // a different step succeeding later is not a recovery (tool_error.json)
         let (_, _, rv) = load("tool_error");
         assert_eq!((rv.origins, rv.retried), (1, 0));
+    }
+
+    #[test]
+    fn a_long_run_leaves_out_the_middle_but_never_a_failure() {
+        let (_, _, rv) = load("monster");
+        let opts = RenderOpts {
+            max_steps: 30,
+            ..RenderOpts::default()
+        };
+        let rows = selection(&rv, &opts);
+        let shown: Vec<usize> = rows
+            .iter()
+            .filter_map(|r| if let Row::Step(i) = r { Some(*i) } else { None })
+            .collect();
+        let left_out: usize = rows
+            .iter()
+            .map(|r| if let Row::Gap(n) = r { *n } else { 0 })
+            .sum();
+        assert_eq!(shown.len() + left_out, rv.shown_count());
+        // the start, the end and both unrecovered failures are there, with their real numbers
+        let numbers: Vec<usize> = shown.iter().filter_map(|&i| rv.steps[i].n).collect();
+        assert_eq!(numbers[0], 1);
+        assert_eq!(*numbers.last().unwrap(), rv.shown_count());
+        for s in rv.visible().filter(|s| s.health == Health::Failed) {
+            assert!(
+                numbers.contains(&s.n.unwrap()),
+                "failure {:?} was left out",
+                s.n
+            );
+        }
+        let text = render_text(&load("monster").0, &load("monster").1, &rv, &opts);
+        assert!(text.contains("more steps (--all prints every step)"));
+        // under the limit nothing is left out
+        let all = selection(&rv, &RenderOpts::default());
+        assert!(all.iter().all(|r| matches!(r, Row::Step(_))));
     }
 }
