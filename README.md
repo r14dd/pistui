@@ -53,7 +53,17 @@ In the terminal UI press `?` for the keys. Colour carries meaning only (red fail
 
 ## Features
 
-**Trace list** with sortable columns (name, time, duration, cost, tags) and text filtering. Keyboard driven: `j`/`k` to move, `Enter` to open, `/` to filter, `R` to refresh.
+**Run view.** A trace as the steps that matter: model calls and tool calls, in order, with wrapper spans hidden (`t` or `--tree` shows them). Failed steps are red, WARNING steps yellow, and the view opens on the first failure. A tool result is shown as its result, not as the framework's message object.
+
+**Terminal UI.** Three panes: traces, run, step. Sessions are walked turn by turn with `n` / `p`. `y` copies the step or the trace.
+
+**Commands.** `get`, `ls` and `--json` print the same views for scripts and agents. The default `get` is a small fraction of the raw rows; `--full` prints the payloads.
+
+**Browser UI** (`pistui web`) has the older views below.
+
+### Browser UI
+
+**Trace list** with sortable columns (name, time, duration, cost, tags) and text filtering.
 
 **Span tree** with expand/collapse, latency waterfall bars, input/output panels, and error highlighting. Filter spans by name, model, status, or kind.
 
@@ -67,7 +77,24 @@ In the terminal UI press `?` for the keys. Colour carries meaning only (red fail
 
 ## Keyboard shortcuts
 
-### Trace list
+### Terminal UI
+
+| Key | Action |
+|-----|--------|
+| `j` / `k`, arrows | Move in the focused pane |
+| `Tab`, `h` / `l` | Switch between the list and the steps |
+| `Enter` | Open the selected trace |
+| `g` / `G` | First / last |
+| `t` | Run view / full tree |
+| `e` / `E` | Next / previous error |
+| `n` / `p` | Next / previous turn of the same session |
+| `d` / `u` | Scroll the step's payloads |
+| `y` | Copy the step (steps) or the trace (list) |
+| `/` | Filter traces by name, id, session, user, tag |
+| `r` | Reload the list |
+| `q`, `Ctrl-C` | Quit |
+
+### Browser UI: trace list
 
 | Key | Action |
 |-----|--------|
@@ -77,7 +104,7 @@ In the terminal UI press `?` for the keys. Colour carries meaning only (red fail
 | `R` | Refresh traces |
 | `Esc` | Clear filter focus |
 
-### Span tree
+### Browser UI: span tree
 
 | Key | Action |
 |-----|--------|
