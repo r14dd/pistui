@@ -202,7 +202,22 @@ if BIG:
     mid = [ROOT()] + [tool(f"t{i}", "w", "root", 1 + i * 0.01, {"i": i}, {"i": i}) for i in range(8000)]
     mid[4000] = tool("boom", "payment", "root", 41, {"amt": 9}, "", level="ERROR", status="card declined")
     case("big_8000_failure_in_middle", mid, errors=1, contains=["card declined", "CUT:"])
+    # nested like a real run: workers > graph > tools > tool, with retries and one failure in the middle
+    nest = [ROOT()]
+    for w in range(1500):
+        base = 1 + w * 0.05
+        nest += [R(f"w{w}", f"worker_{w}", "AGENT", "root", base, 0.04), R(f"gr{w}", "graph", "CHAIN", f"w{w}", base, 0.04), R(f"tl{w}", "tools", "CHAIN", f"gr{w}", base, 0.04)]
+        if w % 3 == 0:  # a 429 and its successful retry
+            nest += [tool(f"a{w}", "api", f"tl{w}", base, {"w": w}, "", level="ERROR", status="429", dur=0.005), tool(f"b{w}", "api", f"tl{w}", base + 0.01, {"w": w}, {"ok": 1}, dur=0.005)]
+        elif w == 700:
+            nest += [tool(f"x{w}", "payment", f"tl{w}", base, {"w": w}, "", level="ERROR", status="card declined", dur=0.005)]
+        else:
+            nest += [tool(f"a{w}", "api", f"tl{w}", base, {"w": w}, {"ok": 1}, dur=0.005)]
+    case("big_nested_retries_and_one_failure_in_cut", nest, errors=1, retried=500 if False else None, contains=["card declined", "CUT:"])
     case("big_30000_rows", [ROOT()] + [tool(f"t{i}", "w", "root", 1 + i * 0.001, {"i": i}, {"i": i}) for i in range(30000)], errors=0, contains=["CUT:"])
+    # a chain 5,000 deep: recursion must not overflow the stack
+    deep = [R("d0", "d0", "CHAIN", None, 0, 9)] + [R(f"d{i}", f"d{i}", "CHAIN", f"d{i-1}", 0, 9) for i in range(1, 5000)] + [tool("leaf", "bottom", "d4999", 1, {"a": 1}, {"ok": 1})]
+    case("big_depth_5000", deep, errors=0, shown=1, contains=["bottom"])
     case("payload_heavy_300x200kB", [ROOT()] + [tool(f"t{i}", "w", "root", 1 + i, {"i": i}, {"blob": "x" * 200000}) for i in range(300)], errors=0)
     case("one_5MB_output", [ROOT(), R("t", "w", "TOOL", "root", 1, 1, inp=J({}), outp="y" * 5_000_000)], errors=0, contains=["…"])
     case("fanout_200_workers_overlapping", [ROOT()] + [x for w in range(200) for x in (

@@ -46,14 +46,17 @@ def drive(path, cols=120, rows=30):
         return True
 
     settle(0.5, 30)
-    for k in KEYS:
-        os.write(fd, k)
-        if not settle():
-            break
-    os.write(fd, b"\x1b")
-    settle(0.3, 3)
-    os.write(fd, b"q")
-    settle(0.3, 5)
+    try:
+        for k in KEYS:
+            os.write(fd, k)
+            if not settle():
+                break
+        os.write(fd, b"\x1b")
+        settle(0.3, 3)
+        os.write(fd, b"q")
+        settle(0.3, 5)
+    except OSError:
+        pass  # the program closed its terminal: its exit status says why
     done = False
     for _ in range(40):
         p, status = os.waitpid(pid, os.WNOHANG)
@@ -81,7 +84,7 @@ for case, exp in expect.items():
     if code is None:
         fail(case, "did not quit on q within 4s (or hung)")
     elif code != 0:
-        fail(case, f"exit {code}")
+        fail(case, f"exit {code}" + (f" (signal {-code})" if code < 0 else ""))
     if b"panicked" in raw:
         fail(case, "panic on screen")
     if b"\x1b]0;owned" in raw or "‮".encode() in raw or b"\x07" in raw:

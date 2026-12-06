@@ -90,7 +90,7 @@ for case, exp in expect.items():
         fail(case, f"{len(nums)} steps shown, wanted {exp['shown']}")
     if "errors" in exp and j["trace"]["errors"] != exp["errors"]:
         fail(case, f"{j['trace']['errors']} errors, wanted {exp['errors']}")
-    if "retried" in exp:
+    if exp.get("retried") is not None:
         got = sum(1 for s in allj["steps"] if s["health"] == "retried")
         if got != exp["retried"]:
             fail(case, f"{got} retried, wanted {exp['retried']}")

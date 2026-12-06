@@ -14,24 +14,49 @@ pub fn window(obs: &mut Vec<Observation>, cap: usize) -> usize {
     obs.sort_by(|a, b| time_key(&a.start_time).cmp(&time_key(&b.start_time)));
     let head = cap / 2;
     let tail_start = obs.len() - (cap - head);
-    // A failure in the middle must not vanish with it: keep the deepest failed
-    // rows there (a failed row whose own child failed is only the carrier), up to
-    // a quarter of the cap.
+    // A failure in the middle must not vanish with it. Keep the deepest failed
+    // rows there, up to a quarter of the cap, judged on the whole trace: a failed
+    // row with a failed descendant is only the carrier, and one that the same call
+    // later recovered from is not a failure to keep.
     let failed = |o: &Observation| {
         o.level
             .as_deref()
             .is_some_and(|l| l.eq_ignore_ascii_case("ERROR"))
     };
-    let carriers: std::collections::HashSet<&str> = obs[head..tail_start]
+    let parent: HashMap<&str, &str> = obs
         .iter()
-        .filter(|o| failed(o))
-        .filter_map(|o| o.parent_observation_id.as_deref())
+        .filter_map(|o| Some((o.id.as_str(), o.parent_observation_id.as_deref()?)))
         .collect();
-    let keep: std::collections::HashSet<String> = obs[head..tail_start]
+    let mut carriers: HashSet<&str> = HashSet::new();
+    for o in obs.iter().filter(|o| failed(o)) {
+        let mut cur = o.id.as_str();
+        // the walk stops at a row already seen, which also ends any loop
+        while let Some(&p) = parent.get(cur) {
+            if !carriers.insert(p) {
+                break;
+            }
+            cur = p;
+        }
+    }
+    let call = |o: &Observation| -> Option<(SpanKind, Option<String>, String)> {
+        let input = o.input.as_ref().filter(|v| !v.is_null())?;
+        Some((o.kind, o.name.clone(), input.to_string()))
+    };
+    let mut ok_at: HashMap<(SpanKind, Option<String>, String), usize> = HashMap::new();
+    for (i, o) in obs.iter().enumerate() {
+        if !failed(o)
+            && let Some(k) = call(o)
+        {
+            ok_at.insert(k, i);
+        }
+    }
+    let keep: HashSet<String> = obs[head..tail_start]
         .iter()
-        .filter(|o| failed(o) && !carriers.contains(o.id.as_str()))
+        .enumerate()
+        .filter(|(_, o)| failed(o) && !carriers.contains(o.id.as_str()))
+        .filter(|(i, o)| !call(o).is_some_and(|k| ok_at.get(&k).is_some_and(|&at| at > head + i)))
         .take(cap / 4)
-        .map(|o| o.id.clone())
+        .map(|(_, o)| o.id.clone())
         .collect();
     let before = obs.len();
     let mut pos = 0;
@@ -46,16 +71,16 @@ pub fn window(obs: &mut Vec<Observation>, cap: usize) -> usize {
 pub fn build_tree(observations: &[Observation], scores: &[Score]) -> (Vec<SpanNode>, TraceStats) {
     let obs_ids: HashSet<&str> = observations.iter().map(|o| o.id.as_str()).collect();
 
-    // A parent link that loops back (a row that is its own ancestor) would hide
-    // the whole loop from the tree. Cut one link per loop, so its rows surface as a root.
-    let cut = cycle_cuts(observations, &obs_ids);
+    // Rows whose parent link must change: one per loop (a row that is its own
+    // ancestor would hide the whole loop), and rows nested deeper than the tree
+    // code can recurse, which hang from their ancestor at the depth limit.
+    let reparent = reparented(observations, &obs_ids);
 
     let mut children_map: HashMap<Option<&str>, Vec<&Observation>> = HashMap::new();
     for obs in observations {
-        let parent = if cut.contains(obs.id.as_str()) {
-            None
-        } else {
-            obs.parent_observation_id.as_deref()
+        let parent = match reparent.get(obs.id.as_str()) {
+            Some(p) => *p,
+            None => obs.parent_observation_id.as_deref(),
         };
         children_map.entry(parent).or_default().push(obs);
     }
@@ -88,6 +113,59 @@ pub fn build_tree(observations: &[Observation], scores: &[Score]) -> (Vec<SpanNo
     let mut stats = compute_stats(&roots, observations);
     stats.orphan_count = orphan_count;
     (roots, stats)
+}
+
+/// The deepest nesting the tree is built to: the walks over it recurse, and a
+/// thread's stack is finite.
+pub const MAX_DEPTH: usize = 300;
+
+/// Parent links to override: loops cut open, and rows deeper than `MAX_DEPTH`
+/// moved up to their ancestor at that depth.
+fn reparented<'a>(
+    observations: &'a [Observation],
+    ids: &HashSet<&str>,
+) -> HashMap<&'a str, Option<&'a str>> {
+    let cut = cycle_cuts(observations, ids);
+    let by_id: HashMap<&str, &Observation> =
+        observations.iter().map(|o| (o.id.as_str(), o)).collect();
+    let parent = |id: &str| -> Option<&'a str> {
+        if cut.contains(id) {
+            return None;
+        }
+        let p = by_id.get(id)?.parent_observation_id.as_deref()?;
+        ids.contains(p).then(|| by_id[p].id.as_str())
+    };
+    let mut depth: HashMap<&str, usize> = HashMap::new();
+    for o in observations {
+        let mut path: Vec<&str> = Vec::new();
+        let mut cur = Some(o.id.as_str());
+        let mut below = None; // depth of the row above the top of `path`
+        while let Some(c) = cur {
+            if let Some(&d) = depth.get(c) {
+                below = Some(d);
+                break;
+            }
+            path.push(c);
+            cur = parent(c);
+        }
+        let mut d = below.map_or(0, |b| b + 1);
+        for c in path.into_iter().rev() {
+            depth.insert(c, d);
+            d += 1;
+        }
+    }
+    let mut out: HashMap<&str, Option<&str>> = cut.iter().map(|&c| (c, None)).collect();
+    for o in observations {
+        let d = depth[o.id.as_str()];
+        if d > MAX_DEPTH {
+            let mut anc = o.id.as_str();
+            for _ in 0..d - MAX_DEPTH {
+                anc = parent(anc).unwrap_or(anc);
+            }
+            out.insert(o.id.as_str(), Some(anc));
+        }
+    }
+    out
 }
 
 /// The rows whose parent link closes a loop.
@@ -742,5 +820,54 @@ mod tests {
             ["o0", "o1", "o2", "o3", "o10", "o16", "o17", "o18", "o19"]
         );
         assert_eq!(dropped, 11);
+    }
+
+    #[test]
+    fn a_chain_deeper_than_the_limit_is_flattened_not_lost() {
+        let mut rows = vec![obs(
+            "n0",
+            None,
+            SpanKind::Chain,
+            "2026-01-01T00:00:00Z",
+            None,
+        )];
+        for i in 1..5000 {
+            let (id, parent) = (format!("n{i}"), format!("n{}", i - 1));
+            rows.push(obs(
+                &id,
+                Some(&parent),
+                SpanKind::Chain,
+                "2026-01-01T00:00:00Z",
+                None,
+            ));
+        }
+        let (tree, stats) = build_tree(&rows, &[]);
+        let mut count = 0;
+        let mut deepest = 0;
+        fn walk(nodes: &[SpanNode], depth: usize, count: &mut usize, deepest: &mut usize) {
+            for n in nodes {
+                *count += 1;
+                *deepest = (*deepest).max(depth);
+                walk(&n.children, depth + 1, count, deepest);
+            }
+        }
+        walk(&tree, 0, &mut count, &mut deepest);
+        assert_eq!(count, 5000);
+        assert!(deepest <= MAX_DEPTH + 1, "{deepest}");
+        assert_eq!(stats.span_count, 5000);
+    }
+
+    #[test]
+    fn a_loop_of_parents_surfaces_its_rows() {
+        let rows = vec![
+            obs("a", Some("b"), SpanKind::Span, "2026-01-01T00:00:00Z", None),
+            obs("b", Some("a"), SpanKind::Span, "2026-01-01T00:00:01Z", None),
+            obs("c", Some("c"), SpanKind::Span, "2026-01-01T00:00:02Z", None),
+        ];
+        let (tree, _) = build_tree(&rows, &[]);
+        fn count(nodes: &[SpanNode]) -> usize {
+            nodes.iter().map(|n| 1 + count(&n.children)).sum()
+        }
+        assert_eq!(count(&tree), 3);
     }
 }
