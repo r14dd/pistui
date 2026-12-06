@@ -351,6 +351,7 @@ Measured on the M0 fixtures, fixed before M2 ends:
 | Web UI frozen; three-pane terminal layout; colour only for meaning | delegated |
 | I want the product; the code is written for me | me |
 | Name stays `pistui` | delegated |
+| Monster-trace calls (2026-12-06), taken in the build, open to change: steps numbered by start time; `get` prints at most 300 steps (first and last third plus every failure; `--tree` and `--errors` uncut); a failed call is RETRIED when the same name and a recorded, identical input later succeeded; steps carry a `[agent]` label when two or more AGENT steps sit directly under the root; `next:` is the failure after the last model call if there is one, else the first; a cut keeps the first and last half of the rows, read up to 20,000 | proposed |
 | Development traces from a free Langfuse Cloud project | me |
 | Published from a `pistui` organization, not headlined with my name | me |
 

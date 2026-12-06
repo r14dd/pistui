@@ -1,5 +1,8 @@
 """Synthetic monster trace: multi-agent LangGraph-ish run, in page-download format.
-usage: gen_monster.py OUT.json [workers=40]   (rows ~ 65 * workers)"""
+usage: gen_monster.py OUT.json [workers=40]
+  SMALL=1    short prompts and payloads (the tests/fixtures/monster.json one: SMALL=1 ... 12)
+  OVERLAP=1  workers start every 2 s and last 8 s, so they interleave (default: one after another)
+rows ~ 10 * workers"""
 import json, os, random, sys, datetime as dt
 
 out = sys.argv[1]
@@ -138,7 +141,7 @@ for w in range(WORKERS):
         for r in rows:
             if r["id"] in (inner, sub, wk):
                 r["level"] = "ERROR"; r["statusMessage"] = "TOOL_ERROR"
-    clock += 8.2
+    clock += 2.0 if os.environ.get("OVERLAP") == "1" else 8.2
 
 # final: supervisor aggregates, one real unhandled crash at the end
 agg = row("AGENT", "aggregator", root, clock, 6.0)

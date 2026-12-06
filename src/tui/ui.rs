@@ -260,6 +260,10 @@ fn draw_steps(f: &mut Frame, area: Rect, app: &mut App) {
     let title = match &app.detail {
         Some(d) => {
             let mut parts = vec![d.trace.name.clone().unwrap_or_else(|| "(unnamed)".into())];
+            // first after the name: a long title is cut at the end, and a cut run must not hide that
+            if d.stats.truncated {
+                parts.push(format!("CUT {} rows", d.stats.omitted));
+            }
             if d.stats.total_tokens_in + d.stats.total_tokens_out > 0 {
                 parts.push(format!(
                     "{}/{} tok",
@@ -273,11 +277,8 @@ fn draw_steps(f: &mut Frame, area: Rect, app: &mut App) {
                     if d.rv.origins == 1 { "" } else { "s" }
                 ));
             }
-            if d.stats.truncated {
-                parts.push(format!(
-                    "CUT: {} rows from the middle left out",
-                    d.stats.omitted
-                ));
+            if d.rv.retried > 0 {
+                parts.push(format!("{} retried ok", d.rv.retried));
             }
             if !tree && d.rv.hidden > 0 {
                 parts.push(format!("{} hidden", d.rv.hidden));

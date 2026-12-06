@@ -124,7 +124,7 @@ output: none recorded
 
 ### Flags
 
-`get`: `--step N` (one step in full), `--tree` (every step, nested), `--errors` (failed and WARNING steps; with `--tree`, also the wrappers around them), `--full` (do not cut payloads), `--all` (print every step of a long run), `--json`, `--budget CHARS` (how long a payload may be before it is cut; default 110).
+`get`: `--step N` (one step in full), `--tree` (every step, nested), `--errors` (failed and WARNING steps; with `--tree`, also the wrappers around them), `--full` (do not cut payloads), `--all` (print every step of a long run; `--tree` and `--errors` always print what they select), `--json` (the same run; `lane`, `health` such as `retried`, `omitted` rows cut from the middle, and `stepsLeftOut` steps the 300-step cap left out), `--budget CHARS` (how long a payload may be before it is cut; default 110).
 
 `ls`: `--since 30m|2h|7d`, `--name TEXT`, `--session ID` (one conversation, oldest first), `--user`, `--tag`, `--errors` (only FAILED traces), `--limit N`, `--json`. `ls --errors` needs the current API.
 
