@@ -54,6 +54,10 @@ delete one because it is inconvenient. Last updated 2026-12-06.
 
 - Publishing plan not carried out: the `pistui` GitHub organization, copyright
   lines, the `authors` field in `Cargo.toml`.
+- `.github/workflows/release.yml` has never run: no tag was pushed. The static
+  Linux build (musl, rustls) was not built locally either.
+- The PRD's person bar (someone reads a run view cold and says what happened)
+  is untested.
 - `launch-options.md` in this repo holds game launch options and is public on
   GitHub.
 - Seven Dependabot pull requests are open.

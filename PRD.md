@@ -1,7 +1,6 @@
 # pistui PRD: see what your agent did, in the terminal
 
-Status: draft 3, 2026-12-06, after the design interview. No code written yet.
-Section 12 lists every decision taken and who took it.
+Status: 2026-12-06. M0 to M3 built on branch `m1-sources`; M4 (release) open. Section 12 lists every decision taken and who took it.
 
 ## 1. Problem
 
@@ -227,15 +226,17 @@ The seam, the new-endpoint client beside the old one, version detection, and
 file loading. Done when `pistui web` shows a trace from the Cloud project and
 the old-endpoint tests still pass.
 
-**M2: The run view, `get`, `ls` (3 to 4 days).**
+**M2: The run view, `get`, `ls`. Done 2026-12-06.**
 Done when, on the fixtures, the default `get` output meets the bar in section
 10 and reads correctly for both the LangGraph and the non-LangGraph trace.
 
-**M3: The terminal UI (5 to 8 days).**
+**M3: The terminal UI. Done 2026-12-06, pending your own use of it on real traces.**
 Done when I can find a trace, read it, jump to its error and copy a step to an
 agent without the browser, and it holds up on a trace with hundreds of steps.
 
-**M4: Release (1 to 2 days).**
+**M4: Release. Open.** Built: `skills/pistui/SKILL.md`, `.github/workflows/release.yml` (tag build for macOS arm64, macOS x86_64 and static Linux; not yet run in CI). Left: a README recording, a first tag, the move to the project's GitHub home (section 11).
+
+First written as:
 Binaries for macOS and static Linux from CI, the skill file, a README rebuilt
 around a terminal recording, the move to the project's own GitHub home
 (section 11).
@@ -311,6 +312,11 @@ Measured on the M0 fixtures, fixed before M2 ends:
   just the payloads.
 - An agent given only a trace id and the skill file names the failing step and
   its cause in at most two commands, on three different traces.
+- Results (2026-12-06): the size bar is met (1/57, 1/39, 1/240 of the raw rows).
+  The agent bar is met: three `grunt` agents, each given the skill file and one
+  trace id (support-agent tool error, document-summarizer rate limit, ADK
+  workflow permission error), named the failing step and cause in two commands.
+  The person bar is untested: it is yours to try.
 - A person reading the run view of a trace they have not seen can say what the
   agent did and where it failed without opening the tree.
 
