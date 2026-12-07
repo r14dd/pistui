@@ -152,10 +152,12 @@ fn detail_body(
     stats: TraceStats,
     scores: Vec<Score>,
 ) -> serde_json::Value {
+    let run = crate::runview::web_json(&trace, &stats, &crate::runview::build(&tree));
     let mut body = serde_json::json!({
         "trace": trace,
         "tree": tree,
         "stats": stats,
+        "run": run,
     });
     if !scores.is_empty() {
         body["scores"] = serde_json::json!(scores);

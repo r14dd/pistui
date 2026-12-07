@@ -7,6 +7,7 @@
 - `pistui get` (text or `--json`; `--step`, `--tree`, `--errors`, `--full`, `--budget`) and `pistui ls`, with exit codes 2-6 and traces read from a file with `--file`.
 - Terminal UI (bare `pistui`): trace, run and step panes, filter, session turns, copy, reload that keeps the selection.
 - The browser UI moved to `pistui web`.
+- `pistui web` opens on the run view, the same steps and notes as `get`, with the tree behind a toggle.
 - A trace cut at the row limit says so in `get`, `get --json` and the terminal UI, and keeps its start and its end.
 - `get` prints at most 300 steps by default (the start, the end and the first failures in between); `--all` prints the rest, and `--tree` and `--errors` are never cut.
 - A failed call that the same call later recovered from is marked RETRIED and not counted as an error; steps show the sub-agent they ran under when a run has several.

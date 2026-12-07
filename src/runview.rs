@@ -861,6 +861,72 @@ pub fn origin_to_read(rv: &RunView) -> Option<&Step> {
     }
 }
 
+/// What a cut or short read left out of a run, one line each.
+pub fn cut_notes(stats: &TraceStats) -> Vec<String> {
+    let mut notes = Vec::new();
+    if stats.truncated {
+        notes.push(format!(
+            "CUT: {} observation{} from the middle of the run {} left out; the start, the end and the failures among them are shown, so counts and cost cover part of it",
+            stats.omitted,
+            if stats.omitted == 1 { "" } else { "s" },
+            if stats.omitted == 1 { "is" } else { "are" }
+        ));
+    }
+    if stats.tail_unread {
+        notes.push(
+            "CUT: the API has more rows than the 20,000 read; the end of the run is not shown"
+                .to_string(),
+        );
+    }
+    notes
+}
+
+/// The run view for the browser: the same steps and notes as `get`, as JSON.
+pub fn web_json(trace: &Trace, stats: &TraceStats, rv: &RunView) -> Value {
+    let opts = RenderOpts::default();
+    let rows: Vec<Value> = selection(rv, &opts)
+        .into_iter()
+        .map(|row| match row {
+            Row::Gap(n) => serde_json::json!({ "gap": n }),
+            Row::Step(i) => {
+                let s = &rv.steps[i];
+                let label = match s.kind {
+                    StepKind::Model => s.model.as_deref().unwrap_or(&s.name),
+                    _ => &s.name,
+                };
+                serde_json::json!({
+                    "n": s.n,
+                    "kind": s.kind.label(),
+                    "label": label,
+                    "lane": s.lane,
+                    "health": s.health,
+                    "status": status_text(s),
+                    "summary": if s.kind == StepKind::Wrapper { String::new() } else { clip(&summary(s), opts.budget) },
+                    "durationMs": s.duration_ms,
+                    "tokensIn": s.tokens_in,
+                    "tokensOut": s.tokens_out,
+                    "scores": s.scores,
+                })
+            }
+        })
+        .collect();
+    let mut notes = cut_notes(stats);
+    if rv.hidden > 0 {
+        notes.push(format!(
+            "{} wrapper step{} hidden (the tree shows them)",
+            rv.hidden,
+            if rv.hidden == 1 { "" } else { "s" }
+        ));
+    }
+    serde_json::json!({
+        "header": header(trace, stats, rv),
+        "steps": rows,
+        "notes": notes,
+        "origins": rv.origins,
+        "retried": rv.retried,
+    })
+}
+
 pub fn render_text(trace: &Trace, stats: &TraceStats, rv: &RunView, opts: &RenderOpts) -> String {
     let mut out = header(trace, stats, rv);
     out.push_str("\n\n");
@@ -895,18 +961,9 @@ pub fn render_text(trace: &Trace, stats: &TraceStats, rv: &RunView, opts: &Rende
             if rv.hidden == 1 { "" } else { "s" }
         ));
     }
-    if stats.truncated {
-        out.push_str(&format!(
-            "CUT: {} observation{} from the middle of the run {} left out; the start, the end and the failures among them are shown, so counts and cost cover part of it\n",
-            stats.omitted,
-            if stats.omitted == 1 { "" } else { "s" },
-            if stats.omitted == 1 { "is" } else { "are" }
-        ));
-    }
-    if stats.tail_unread {
-        out.push_str(
-            "CUT: the API has more rows than the 20,000 read; the end of the run is not shown\n",
-        );
+    for note in cut_notes(stats) {
+        out.push_str(&note);
+        out.push('\n');
     }
     let next = origin_to_read(rv).or_else(|| rv.visible().last());
     match next {

@@ -1549,3 +1549,19 @@ main {
   margin-top: 16px;
   width: 100%;
 }
+
+/* run view */
+.view-toggle { display: flex; gap: 6px; margin: 16px 0 8px; }
+.view-toggle .btn.active { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+.run-view[hidden], .tree-view[hidden] { display: none; }
+.run-header { margin: 0 0 12px; font-family: var(--font-mono); font-size: 12px; color: var(--text-muted); white-space: pre-wrap; }
+.run-step { display: flex; gap: 10px; align-items: baseline; padding: 6px 8px; border-bottom: 1px solid var(--border-subtle); font-size: 13px; }
+.run-n { width: 3ch; text-align: right; color: var(--text-subtle); font-family: var(--font-mono); }
+.run-lane { color: var(--text-muted); font-family: var(--font-mono); }
+.run-label { font-weight: 600; }
+.run-summary { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-muted); font-family: var(--font-mono); font-size: 12px; }
+.run-status { color: var(--status-error); font-family: var(--font-mono); font-size: 12px; }
+.run-meta { margin-left: auto; color: var(--text-subtle); font-family: var(--font-mono); font-size: 12px; white-space: nowrap; }
+.run-step.health-failed { background: var(--status-error-glow); }
+.run-step.health-propagated .run-status, .run-step.health-retried .run-status, .run-step.health-warn .run-status { color: var(--kind-event); }
+.run-gap { padding: 6px 8px 6px 4ch; color: var(--text-muted); font-style: italic; }

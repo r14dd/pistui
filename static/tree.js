@@ -74,6 +74,32 @@
       window.renderExplainButton(container, data.trace.id);
     }
 
+    var runView = data.run ? renderRun(data.run) : null;
+    var treeView = el('div', 'tree-view');
+    if (runView) {
+      var views = el('div', 'view-toggle');
+      var runBtn = el('button', 'btn btn-sm active', 'run');
+      var treeBtn = el('button', 'btn btn-sm', 'tree');
+      runBtn.addEventListener('click', function () { showView(true); });
+      treeBtn.addEventListener('click', function () { showView(false); });
+      views.appendChild(runBtn);
+      views.appendChild(treeBtn);
+      container.appendChild(views);
+      container.appendChild(runView);
+      container.appendChild(treeView);
+      showView(true);
+    } else {
+      container.appendChild(treeView);
+    }
+    function showView(run) {
+      if (!runView) return;
+      runView.hidden = !run;
+      treeView.hidden = run;
+      runBtn.classList.toggle('active', run);
+      treeBtn.classList.toggle('active', !run);
+      selectedRow = null;
+    }
+
     var treeFilter = el('div', 'filter-bar');
     var input = el('input', 'filter-input');
     input.type = 'text';
@@ -84,7 +110,7 @@
       clearSelection();
     });
     treeFilter.appendChild(input);
-    container.appendChild(treeFilter);
+    treeView.appendChild(treeFilter);
 
     var totalMs = data.stats.totalDurationMs;
     var traceStart = findTraceStart(data.tree);
@@ -93,8 +119,45 @@
     data.tree.forEach(function (node) {
       treeContainer.appendChild(renderNode(node, 0, totalMs, traceStart));
     });
-    container.appendChild(treeContainer);
+    treeView.appendChild(treeContainer);
   };
+
+  function fmtMs(ms) {
+    if (ms == null) return '';
+    if (ms < 1000) return Math.round(ms) + 'ms';
+    if (ms < 60000) return (ms / 1000).toFixed(2) + 's';
+    return (ms / 60000).toFixed(1) + 'm';
+  }
+
+  function renderRun(run) {
+    var box = el('div', 'run-view');
+    box.appendChild(el('pre', 'run-header', run.header));
+    var list = el('div', 'run-steps');
+    run.steps.forEach(function (s) {
+      if (s.gap != null) {
+        list.appendChild(el('div', 'run-gap', '… ' + s.gap + ' more step' + (s.gap === 1 ? '' : 's')));
+        return;
+      }
+      var row = el('div', 'run-step health-' + s.health);
+      row.appendChild(el('span', 'run-n', String(s.n)));
+      row.appendChild(el('span', 'kind-badge ' + s.kind.toLowerCase(), s.kind));
+      if (s.lane) row.appendChild(el('span', 'run-lane', '[' + s.lane + ']'));
+      row.appendChild(el('span', 'run-label', s.label));
+      if (s.summary) row.appendChild(el('span', 'run-summary', s.summary));
+      if (s.status) row.appendChild(el('span', 'run-status', s.status));
+      (s.scores || []).forEach(function (t) { row.appendChild(el('span', 'score-badge', t)); });
+      var meta = [fmtMs(s.durationMs)];
+      if (s.tokensIn != null || s.tokensOut != null) meta.push((s.tokensIn || 0) + '/' + (s.tokensOut || 0));
+      row.appendChild(el('span', 'run-meta', meta.filter(Boolean).join('  ')));
+      list.appendChild(row);
+    });
+    if (run.steps.length === 0) list.appendChild(el('div', 'run-gap', 'no steps'));
+    box.appendChild(list);
+    run.notes.forEach(function (n) {
+      box.appendChild(el('div', 'trace-notice warn', n));
+    });
+    return box;
+  }
 
   window.handleTreeKeydown = function (e) {
     if (e.key === 'j') { e.preventDefault(); selectSpanRow(1); }

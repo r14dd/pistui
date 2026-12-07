@@ -101,11 +101,11 @@ the terminal UI. `cargo test --test cases` runs the first two. It does not cover
   step, were checked only with hand-written JSON.
 - **Older 4.x self-hosted servers** may require a time range when a trace id
   is given. Cloud does not.
-- **The web UI was opened once, in headless Chrome (2026-12-07):** the trace
-  list and the detail page of the monster trace rendered (header stats, model
-  table, tree). Clicks, keys, compare, sessions and explain were not driven.
-  The page shows the tree only, not the flat run view, and does not show the
-  CUT / END NOT READ / NEVER RAN notes.
+- **The web UI was opened in headless Chrome (2026-12-07):** the trace list and
+  the detail page of the monster trace rendered, with the run view (steps,
+  RETRIED, WARN, CUT notes) first and the tree behind a toggle. Clicks, the
+  run/tree toggle, keys, compare, sessions and explain were not driven. A step
+  in the run view does not open its full payload yet.
 
 ## Data the current API makes thin
 

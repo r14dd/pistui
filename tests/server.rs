@@ -449,6 +449,46 @@ async fn trace_detail_omits_scores_when_empty() {
     assert!(data.get("scores").is_none());
 }
 
+#[tokio::test]
+async fn trace_detail_carries_the_run_view() {
+    let (app, mock) = setup().await;
+
+    Mock::given(method("GET"))
+        .and(path("/api/public/traces/t-run"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
+            "id": "t-run", "timestamp": "2026-06-14T10:00:00.000Z"
+        })))
+        .mount(&mock)
+        .await;
+    Mock::given(method("GET"))
+        .and(path("/api/public/observations"))
+        .and(query_param("traceId", "t-run"))
+        .respond_with(
+            ResponseTemplate::new(200).set_body_json(serde_json::json!({ "data": [{
+            "id": "o1", "traceId": "t-run", "type": "TOOL", "name": "lookup",
+            "startTime": "2026-06-14T10:00:00.000Z", "endTime": "2026-06-14T10:00:01.000Z"
+        }] })),
+        )
+        .mount(&mock)
+        .await;
+    Mock::given(method("GET"))
+        .and(path("/api/public/scores"))
+        .and(query_param("traceId", "t-run"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({ "data": [] })))
+        .mount(&mock)
+        .await;
+
+    let resp = app.oneshot(get("/api/traces/t-run")).await.unwrap();
+    let body = axum::body::to_bytes(resp.into_body(), usize::MAX)
+        .await
+        .unwrap();
+    let data: serde_json::Value = serde_json::from_slice(&body).unwrap();
+    let steps = data["run"]["steps"].as_array().unwrap();
+    assert_eq!(steps.len(), 1);
+    assert_eq!(steps[0]["kind"], "TOOL");
+    assert_eq!(steps[0]["label"], "lookup");
+}
+
 // --- model breakdown in stats ---
 
 #[tokio::test]
