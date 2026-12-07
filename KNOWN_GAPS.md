@@ -24,9 +24,10 @@ when its fix is committed with a test.
 - **The terminal UI and the web UI read every page of a long trace** (up to
   20,000 rows) to show its end, then keep 2,000.
 - **`e` skips retried steps; `get --errors` lists them.**
-- **The terminal UI takes about 5 s to its first view of a 34 MB, 5,900-row
-  trace**, and `get` about 8 s. A key now answers in about 0.2 s. Debug build
-  only; a release build was not timed.
+- **Release build timings (2026-12-07, `get --file`):** 0.13 s for 5,001 rows
+  (2 MB), 0.58 s for 30,000 rows (13 MB), 0.83 s for the 60 MB payload-heavy
+  case. The terminal UI's first view in a release build is not timed on its
+  own; a whole key sequence per big case takes 4 to 6 s in the runner.
 
 ## Evidence: what "works" rests on
 
