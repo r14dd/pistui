@@ -1,5 +1,6 @@
 ---
 source: tests/cli.rs
+assertion_line: 320
 expression: stdout(&out)
 ---
 trace feedfacefeedfacefeedfacefeedface  orchestrator  2026-12-06 08:00:00Z  6m40s  146792 in / 4954 out  2 errors  4 retried ok
@@ -40,7 +41,7 @@ session monster-session  user user-monster  tags synthetic,monster
 33  TOOL   [worker_6]  deep_probe  {"w":6} -> {"ok":1}  1.0s
 34  MODEL  [worker_6]  gpt-4.1  "shard 6 done"  2.5s  6775/51
 35  MODEL  [worker_7]  gpt-4.1  calls fetch_shard  1.5s  6727/319
-36  MODEL  [worker_7]  gpt-4.1  calls never_ran  500ms  5249/45
+36  MODEL  [worker_7]  gpt-4.1  calls never_ran NEVER RAN: never_ran  500ms  5249/45
 37  TOOL   [worker_7]  unasked_tool  {"w":7} -> {"hi":1}  200ms
 38  MODEL  [worker_7]  gpt-4.1  "shard 7 done — résumé ✓"  2.5s  3811/43
 39  MODEL  [worker_8]  gpt-4.1  calls fetch_shard  1.5s  6560/88

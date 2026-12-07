@@ -78,6 +78,8 @@ pub struct Step {
     pub health: Health,
     /// The sub-agent this step ran under, when the run has more than one.
     pub lane: Option<String>,
+    /// Tools this model call asked for that no later step ran.
+    pub unrun: Vec<String>,
     /// Scores recorded on this step, as text.
     pub scores: Vec<String>,
     pub message: Option<String>,
@@ -190,6 +192,7 @@ pub fn build(tree: &[SpanNode]) -> RunView {
     }
     let hidden = steps.len() - order.len();
     let retried = mark_retried(&mut steps, &order);
+    mark_unrun(&mut steps, &order);
     let origins = steps.iter().filter(|s| s.health == Health::Failed).count();
     RunView {
         steps,
@@ -243,6 +246,41 @@ fn mark_retried(steps: &mut [Step], order: &[usize]) -> usize {
     }
     clear_recovered_carriers(steps);
     recovered.len()
+}
+
+/// A model call that asked for a tool no later step ran: the run stopped, or
+/// the call was dropped. Only judged when tool steps in this run carry the
+/// names the model uses; otherwise the names do not line up and a miss means
+/// nothing.
+fn mark_unrun(steps: &mut [Step], order: &[usize]) {
+    let lower = |t: &str| t.to_lowercase();
+    let asked: Vec<Vec<String>> = order
+        .iter()
+        .map(|&i| match (&steps[i].kind, &steps[i].output) {
+            (StepKind::Model, Some(o)) => requested_tools(o),
+            _ => Vec::new(),
+        })
+        .collect();
+    let lines_up = asked.iter().flatten().any(|name| {
+        order
+            .iter()
+            .any(|&j| steps[j].kind == StepKind::Tool && lower(&steps[j].name) == lower(name))
+    });
+    if !lines_up {
+        return;
+    }
+    for (k, &i) in order.iter().enumerate() {
+        let mut missing: Vec<String> = Vec::new();
+        for name in &asked[k] {
+            let ran = order[k + 1..]
+                .iter()
+                .any(|&j| steps[j].kind != StepKind::Model && lower(&steps[j].name) == lower(name));
+            if !ran && !missing.contains(name) {
+                missing.push(name.clone());
+            }
+        }
+        steps[i].unrun = missing;
+    }
 }
 
 /// A step marked failed only because a step inside it failed is no longer in
@@ -327,6 +365,7 @@ fn walk(nodes: &[SpanNode], depth: usize, lane: Option<&str>, out: &mut Vec<Step
             cost: node.cost,
             health,
             lane: own_lane.map(clean_line),
+            unrun: Vec::new(),
             scores: node.scores.iter().map(score_text).collect(),
             message: failure_message(node, health, warn).map(|m| clean_line(&m)),
             input: node.input.clone(),
@@ -594,6 +633,14 @@ pub fn clip(s: &str, max: usize) -> String {
     format!("{kept}… (+{})", fmt_size(dropped))
 }
 
+fn unrun_note(step: &Step) -> String {
+    if step.unrun.is_empty() {
+        String::new()
+    } else {
+        format!(" NEVER RAN: {}", step.unrun.join(", "))
+    }
+}
+
 /// What a step did, in one line: the words of a model, the arguments and
 /// result of a tool, the payload of anything else.
 pub fn summary(step: &Step) -> String {
@@ -607,8 +654,10 @@ pub fn summary(step: &Step) -> String {
                 .unwrap_or_default();
             match (text, tools.is_empty()) {
                 (Some(t), true) => format!("\"{t}\""),
-                (Some(t), false) => format!("\"{t}\" (calls {})", tools.join(", ")),
-                (None, false) => format!("calls {}", tools.join(", ")),
+                (Some(t), false) => {
+                    format!("\"{t}\" (calls {}){}", tools.join(", "), unrun_note(step))
+                }
+                (None, false) => format!("calls {}{}", tools.join(", "), unrun_note(step)),
                 (None, true) => String::new(),
             }
         }
@@ -1289,6 +1338,7 @@ mod tests {
             cost: None,
             health,
             lane: None,
+            unrun: Vec::new(),
             scores: Vec::new(),
             message: None,
             input,
@@ -1319,6 +1369,26 @@ mod tests {
             bare("chat", Health::Ok, call, 2),
         ];
         assert_eq!(mark_retried(&mut steps, &[0, 1]), 1);
+    }
+
+    #[test]
+    fn a_tool_the_model_asked_for_and_nobody_ran_is_flagged() {
+        let ask = |name: &str, at| {
+            let mut s = bare("chat", Health::Ok, None, at);
+            s.output = Some(serde_json::json!({"tool_calls": [{"name": name}]}));
+            s
+        };
+        let mut ran = bare("search", Health::Ok, None, 2);
+        ran.kind = StepKind::Tool;
+        let mut steps = vec![ask("search", 1), ran, ask("refund", 3)];
+        mark_unrun(&mut steps, &[0, 1, 2]);
+        assert!(steps[0].unrun.is_empty());
+        assert_eq!(steps[2].unrun, vec!["refund"]);
+        assert!(summary(&steps[2]).contains("NEVER RAN: refund"));
+        // names that match no tool step prove nothing: no flags at all
+        let mut steps = vec![ask("a", 1), ask("b", 2)];
+        mark_unrun(&mut steps, &[0, 1]);
+        assert!(steps.iter().all(|s| s.unrun.is_empty()));
     }
 
     #[test]

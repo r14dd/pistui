@@ -26,7 +26,6 @@ when its fix is committed with a test.
 - **The terminal UI takes about 5 s to its first view of a 34 MB, 5,900-row
   trace**, and `get` about 8 s. A key now answers in about 0.2 s. Debug build
   only; a release build was not timed.
-- **A model call for a tool that never ran** is not flagged.
 
 ## Evidence: what "works" rests on
 
