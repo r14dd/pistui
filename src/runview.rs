@@ -204,7 +204,7 @@ pub fn build(tree: &[SpanNode]) -> RunView {
 }
 
 /// A failed step is `Retried` when a later step with the same kind, name and
-/// input succeeded. Only that exact repeat counts as recovery: a different
+/// input succeeded in the same lane (another sub-agent's success is not a retry). Only that exact repeat counts as recovery: a different
 /// step succeeding afterwards does not undo a failure.
 fn mark_retried(steps: &mut [Step], order: &[usize]) -> usize {
     let failed: std::collections::HashSet<(StepKind, String)> = order
@@ -218,13 +218,13 @@ fn mark_retried(steps: &mut [Step], order: &[usize]) -> usize {
     }
     // no recorded input (an agent that sends no payloads) proves nothing: two
     // such steps of one name are not the same call
-    let key = |s: &Step| -> Option<(StepKind, String, String)> {
+    let key = |s: &Step| -> Option<(StepKind, String, String, Option<String>)> {
         let input = s.input.as_ref().filter(|v| match v {
             Value::Null => false,
             Value::String(t) => !t.is_empty(),
             _ => true,
         })?;
-        Some((s.kind, s.name.clone(), input.to_string()))
+        Some((s.kind, s.name.clone(), input.to_string(), s.lane.clone()))
     };
     let mut ok_later = std::collections::HashSet::new();
     let mut recovered = Vec::new();
@@ -1389,6 +1389,21 @@ mod tests {
         let mut steps = vec![ask("a", 1), ask("b", 2)];
         mark_unrun(&mut steps, &[0, 1]);
         assert!(steps.iter().all(|s| s.unrun.is_empty()));
+    }
+
+    #[test]
+    fn another_lanes_success_is_not_a_retry() {
+        let call = Some(serde_json::json!({"id": 3}));
+        let mut a = bare("fetch", Health::Failed, call.clone(), 1);
+        a.lane = Some("a".into());
+        let mut b = bare("fetch", Health::Ok, call.clone(), 2);
+        b.lane = Some("b".into());
+        let mut steps = vec![a.clone(), b];
+        assert_eq!(mark_retried(&mut steps, &[0, 1]), 0);
+        let mut again = bare("fetch", Health::Ok, call, 3);
+        again.lane = Some("a".into());
+        let mut steps = vec![a, again];
+        assert_eq!(mark_retried(&mut steps, &[0, 1]), 1);
     }
 
     #[test]

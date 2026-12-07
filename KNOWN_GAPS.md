@@ -14,8 +14,9 @@ when its fix is committed with a test.
   API. `get` and the terminal UI now say so ("the end of the run is not shown",
   "END NOT READ"); the rows themselves are still missing. The legacy API reads
   every page.
-- **RETRIED ignores the lane:** a failure is marked retried when any later step
-  with the same kind, name and input succeeded, even in another sub-agent.
+- **Cutting a long run ignores the lane when it drops retried failures:** a
+  failure whose call succeeded later in another sub-agent can be left out of
+  the cut middle. The run view itself matches retries within a lane.
 - **Agent labels are a heuristic:** a step is labelled with the AGENT step
   directly under the root, when there are two or more differently named ones
   (a LangGraph run repeats one name and gets none). Agents that share a name, sit
