@@ -11,6 +11,9 @@
 - `get` prints at most 300 steps by default (the start, the end and the first failures in between); `--all` prints the rest, and `--tree` and `--errors` are never cut.
 - A failed call that the same call later recovered from is marked RETRIED and not counted as an error; steps show the sub-agent they ran under when a run has several.
 - Steps are numbered in the order they started, and the terminal UI builds only the rows on screen, so a long run stays responsive.
+- A run past the 20,000 rows read from the current API says that its end was not read (`get`, `--json` as `tailUnread`, and "END NOT READ" in the terminal UI).
+- A model call that asked for a tool no later step ran is marked `NEVER RAN: name`.
+- A failed call counts as RETRIED only when the repeat succeeded in the same sub-agent.
 - Scores are shown: on the trace under the header, on a step at its line and in `--step`, and in `--json`.
 - Bidi override characters in trace text are replaced like control codes.
 - Control characters in trace text are replaced before they reach the terminal.

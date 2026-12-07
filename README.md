@@ -94,7 +94,9 @@ next: pistui get db9902e7bdee67af4dd47931c0601f67 --step 4
 | `CUT: N observations from the middle of the run are left out` | The trace is longer than pistui keeps (5,000 rows in `get`). It keeps the start and the end; counts and cost cover the rows kept. |
 | `… N more steps (--all prints every step)` | A run of more than 300 steps: `get` printed the start, the end and the first failures in between (never more than a third of 300). `--all` prints all of it; a failure past that is in `--errors`. |
 | `scores resolved=false  helpfulness=0.4 "comment"` | Scores on the trace (an eval result), under the header. A score on one step is on that step's line and in `--step`. |
-| `RETRIED ok after …` | A call failed and the same call later succeeded. It is not counted in the error count. |
+| `RETRIED ok after …` | A call failed and the same call later succeeded (in the same sub-agent). It is not counted in the error count. |
+| `NEVER RAN: name` | On a model step: the model asked for this tool and no later step ran it. Only shown when the run's tool steps carry the names the model uses. |
+| `CUT: the API has more rows than the 20,000 read` | The current API had more rows than pistui reads; the end of the run is not shown. |
 | `[worker_3]` after the step kind | The sub-agent the step ran under, shown when a run has two or more. |
 | `next: pistui get ...` | The command for the first failed step, or for the last step if nothing failed. |
 
