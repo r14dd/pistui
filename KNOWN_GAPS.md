@@ -46,9 +46,9 @@ Everything below is why a green test run does not yet mean the product is good.
   Langfuse 3.x) is covered by mocks and by a scripted LangGraph agent only.
 - **Release is unproven.** `release.yml` has never run; the static Linux
   (musl) build was never built; the macOS binaries were never copied to a second
-  machine. No release-profile build has been timed.
+  machine. A release build was timed for `get` only (see below).
 - **Colour was never seen.** The terminal UI was checked by reading its text
-  through a fake terminal; the colours, and the web UI in a browser, were not.
+  through a fake terminal; the colours were not.
 - **The size of the product.** Three surfaces (`get`, the terminal UI, the web
   UI) and two Langfuse APIs behind one binary; the web UI is frozen but still
   ships and was last opened before the move to the current API.
@@ -101,8 +101,11 @@ the terminal UI. `cargo test --test cases` runs the first two. It does not cover
   step, were checked only with hand-written JSON.
 - **Older 4.x self-hosted servers** may require a time range when a trace id
   is given. Cloud does not.
-- **The web UI in a browser** was not opened after the move to the current API.
-  Its JSON responses were checked.
+- **The web UI was opened once, in headless Chrome (2026-12-07):** the trace
+  list and the detail page of the monster trace rendered (header stats, model
+  table, tree). Clicks, keys, compare, sessions and explain were not driven.
+  The page shows the tree only, not the flat run view, and does not show the
+  CUT / END NOT READ / NEVER RAN notes.
 
 ## Data the current API makes thin
 
