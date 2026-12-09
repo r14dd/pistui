@@ -45,8 +45,8 @@ Everything below is why a green test run does not yet mean the product is good.
   but an agent reading the raw trace may fairly call it a failure. Cost: $0.64
   against $0.69 in total; pistui was cheaper on small cases and dearer on the
   nested 1,500-worker case ($0.093 against $0.042): `--errors` printed 27 KB,
-  384 of it recovered retries. Fixed by folding retries past 5 (now 0.8 KB; the
-  benchmark has not been rerun on it). Same author wrote traces,
+  384 of it recovered retries. Fixed by folding retries past 5 (now 0.8 KB). Rerun
+  on that case, 3 reps per arm, all correct: pistui $0.022 against raw $0.037. Same author wrote traces,
   key and tool; one model; no Codex; no Langfuse MCP arm; no real trace.
 - **The size bar flatters.** 1/57, 1/39 and 1/240 are against the raw v2 rows
   with every field group, which nobody would paste. Payloads are cut by default,
