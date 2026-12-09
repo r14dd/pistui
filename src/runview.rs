@@ -514,25 +514,66 @@ pub const MAX_STEPS: usize = 300;
 pub enum Row {
     Step(usize),
     Gap(usize),
+    /// Recovered retries `--errors` folded into one line: how many, and the names.
+    Folded(usize, String),
 }
+
+/// `--errors` lists this many retried steps; the rest are folded into one line.
+pub const RETRIED_SHOWN: usize = 5;
 
 /// The steps to print, as indexes into `rv.steps`, in order. A run longer than
 /// `max_steps` keeps its first and last third and the first failures between; the rest
 /// becomes gaps that say how many steps they hide. `--tree` and `--errors`
 /// print everything they select.
 pub fn selection(rv: &RunView, opts: &RenderOpts) -> Vec<Row> {
-    let keep = opts.errors_only.then(|| error_context(rv));
-    let index: Vec<usize> = if opts.tree {
+    let base: Vec<usize> = if opts.tree {
         (0..rv.steps.len()).collect()
     } else {
         rv.order.clone()
-    }
-    .into_iter()
-    .filter(|&i| keep.as_ref().is_none_or(|k| k[i]))
-    .collect();
+    };
+    // a retry storm would bury the failures that matter; `--all` lists every one
+    let folded: std::collections::HashSet<usize> =
+        if opts.errors_only && opts.max_steps != usize::MAX {
+            base.iter()
+                .copied()
+                .filter(|&i| rv.steps[i].health == Health::Retried)
+                .skip(RETRIED_SHOWN)
+                .collect()
+        } else {
+            Default::default()
+        };
+    let keep = opts.errors_only.then(|| context(rv, &folded));
+    let index: Vec<usize> = base
+        .iter()
+        .copied()
+        .filter(|&i| keep.as_ref().is_none_or(|k| k[i]))
+        .collect();
     // --tree and --errors are asked for by name: they are never cut short
     if index.len() <= opts.max_steps || opts.tree || opts.errors_only {
-        return index.into_iter().map(Row::Step).collect();
+        let mut rows = Vec::new();
+        let mut said = false;
+        for &i in &base {
+            if folded.contains(&i) {
+                if !said {
+                    said = true;
+                    let mut names: Vec<&str> = Vec::new();
+                    for &j in base.iter().filter(|j| folded.contains(j)) {
+                        if !names.contains(&rv.steps[j].name.as_str()) {
+                            names.push(&rv.steps[j].name);
+                        }
+                    }
+                    let more = if names.len() > 3 { ", …" } else { "" };
+                    names.truncate(3);
+                    rows.push(Row::Folded(
+                        folded.len(),
+                        format!("{}{more}", names.join(", ")),
+                    ));
+                }
+            } else if keep.as_ref().is_none_or(|k| k[i]) {
+                rows.push(Row::Step(i));
+            }
+        }
+        return rows;
     }
     let edge = opts.max_steps / 3;
     let mut rows = Vec::new();
@@ -830,13 +871,21 @@ pub fn header(trace: &Trace, stats: &TraceStats, rv: &RunView) -> String {
 /// Steps worth keeping when only errors matter: failed steps, whatever sits
 /// inside them, and every ancestor of one.
 pub fn error_context(rv: &RunView) -> Vec<bool> {
+    context(rv, &Default::default())
+}
+
+/// Failed, WARN and retried steps and the steps around them, leaving out the
+/// `skip`ped steps and any wrapper that was only there for them.
+fn context(rv: &RunView, skip: &std::collections::HashSet<usize>) -> Vec<bool> {
     let n = rv.steps.len();
     let mut keep = vec![false; n];
     for i in 0..n {
-        if matches!(
-            rv.steps[i].health,
-            Health::Failed | Health::Warn | Health::Retried
-        ) {
+        if !skip.contains(&i)
+            && matches!(
+                rv.steps[i].health,
+                Health::Failed | Health::Warn | Health::Retried
+            )
+        {
             keep[i] = true;
             let mut depth = rv.steps[i].depth;
             for j in (0..i).rev() {
@@ -888,6 +937,7 @@ pub fn web_json(trace: &Trace, stats: &TraceStats, rv: &RunView) -> Value {
         .into_iter()
         .map(|row| match row {
             Row::Gap(n) => serde_json::json!({ "gap": n }),
+            Row::Folded(n, _) => serde_json::json!({ "gap": n }),
             Row::Step(i) => {
                 let s = &rv.steps[i];
                 let label = match s.kind {
@@ -941,6 +991,10 @@ pub fn render_text(trace: &Trace, stats: &TraceStats, rv: &RunView, opts: &Rende
             }
             Row::Gap(n) => out.push_str(&format!(
                 "    … {n} more step{} (--all prints every step)\n",
+                if n == 1 { "" } else { "s" }
+            )),
+            Row::Folded(n, names) => out.push_str(&format!(
+                "    … {n} more retried step{} ({names}; all recovered; --all lists them)\n",
                 if n == 1 { "" } else { "s" }
             )),
         }
@@ -1461,6 +1515,30 @@ mod tests {
         again.lane = Some("a".into());
         let mut steps = vec![a, again];
         assert_eq!(mark_retried(&mut steps, &[0, 1]), 1);
+    }
+
+    #[test]
+    fn errors_folds_retries_past_five_but_never_a_failure() {
+        let mut steps: Vec<Step> = (1..=8)
+            .map(|at| bare("api", Health::Retried, None, at))
+            .collect();
+        steps.push(bare("pay", Health::Failed, None, 9));
+        let rv = RunView {
+            order: (0..steps.len()).collect(),
+            steps,
+            ..RunView::default()
+        };
+        let mut opts = RenderOpts {
+            errors_only: true,
+            ..RenderOpts::default()
+        };
+        let rows = selection(&rv, &opts);
+        assert_eq!(rows.len(), RETRIED_SHOWN + 2);
+        assert!(matches!(&rows[RETRIED_SHOWN], Row::Folded(3, n) if n == "api"));
+        assert!(matches!(rows.last(), Some(Row::Step(8))));
+        // --all lists them
+        opts.max_steps = usize::MAX;
+        assert_eq!(selection(&rv, &opts).len(), 9);
     }
 
     #[test]

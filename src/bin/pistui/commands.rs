@@ -151,11 +151,21 @@ fn json_run(
         .iter()
         .map(|r| if let runview::Row::Gap(n) = r { *n } else { 0 })
         .sum();
+    let retried_folded: usize = rows
+        .iter()
+        .map(|r| {
+            if let runview::Row::Folded(n, _) = r {
+                *n
+            } else {
+                0
+            }
+        })
+        .sum();
     let steps: Vec<_> = rows
         .into_iter()
         .filter_map(|r| match r {
             runview::Row::Step(i) => Some(i),
-            runview::Row::Gap(_) => None,
+            runview::Row::Gap(_) | runview::Row::Folded(..) => None,
         })
         .map(|i| {
             let s = &rv.steps[i];
@@ -205,6 +215,7 @@ fn json_run(
         "truncated": stats.truncated,
         "omitted": stats.omitted,
         "stepsLeftOut": omitted,
+        "retriedFolded": retried_folded,
     })
 }
 
