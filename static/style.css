@@ -484,6 +484,11 @@ main {
 }
 
 .kind-badge.span,
+.kind-badge.fetch,
+.kind-badge.embed,
+.kind-badge.check,
+.kind-badge.step,
+.kind-badge.wrap,
 .kind-badge.agent,
 .kind-badge.tool,
 .kind-badge.chain,
@@ -497,6 +502,7 @@ main {
   box-shadow: 0 0 8px rgba(76, 154, 255, 0.08);
 }
 
+.kind-badge.model,
 .kind-badge.generation {
   background: rgba(52, 208, 88, 0.15);
   color: var(--kind-generation);

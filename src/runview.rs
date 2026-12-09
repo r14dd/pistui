@@ -204,8 +204,9 @@ pub fn build(tree: &[SpanNode]) -> RunView {
 }
 
 /// A failed step is `Retried` when a later step with the same kind, name and
-/// input succeeded in the same lane (another sub-agent's success is not a retry). Only that exact repeat counts as recovery: a different
-/// step succeeding afterwards does not undo a failure.
+/// input succeeded in the same lane (another sub-agent's success is not a
+/// retry). Only that exact repeat counts as recovery: a different step
+/// succeeding afterwards does not undo a failure.
 fn mark_retried(steps: &mut [Step], order: &[usize]) -> usize {
     let failed: std::collections::HashSet<(StepKind, String)> = order
         .iter()

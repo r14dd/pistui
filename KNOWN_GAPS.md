@@ -17,6 +17,11 @@ when its fix is committed with a test.
 - **Cutting a long run ignores the lane when it drops retried failures:** a
   failure whose call succeeded later in another sub-agent can be left out of
   the cut middle. The run view itself matches retries within a lane.
+- **NEVER RAN matches by name, per run:** it only judges a run when some tool
+  step carries a name the model asked for, then flags any requested name no
+  later step has. A tool logged under a different form of its name (an MCP
+  prefix, an alias) is flagged though it ran, and a tool asked for twice that
+  ran once is not flagged.
 - **Agent labels are a heuristic:** a step is labelled with the AGENT step
   directly under the root, when there are two or more differently named ones
   (a LangGraph run repeats one name and gets none). Agents that share a name, sit
