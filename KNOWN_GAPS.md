@@ -37,8 +37,15 @@ Everything below is why a green test run does not yet mean the product is good.
   terminal UI on a trace of his own. Every fixture comes from an agent written
   for the benchmark (scripted LangGraph, Google ADK, a seed script) or from the
   synthetic generators, with failures chosen by the author.
-- **The agent bar is thin.** It was checked by `grunt` (haiku) agents on three
-  fixtures and on one generated monster trace, all of them the author's.
+- **The agent benchmark (2026-12-09, `examples/agents/bench`, sonnet 5.5, 6
+  synthetic cases, 3 reps, both arms with the trace file on disk and Bash/Read)
+  does not show that pistui makes an agent cheaper.** Pass: pistui 18/18, raw
+  15/18. The 3 raw misses are one case where a tool returned `{"error": ...}`
+  without a failed status: pistui calls it WARN and the hand-written key agrees,
+  but an agent reading the raw trace may fairly call it a failure. Cost: $0.64
+  against $0.69 in total; pistui was cheaper on small cases and dearer on the
+  nested 1,500-worker case ($0.093 against $0.042). Same author wrote traces,
+  key and tool; one model; no Codex; no Langfuse MCP arm; no real trace.
 - **The size bar flatters.** 1/57, 1/39 and 1/240 are against the raw v2 rows
   with every field group, which nobody would paste. Payloads are cut by default,
   so the output is small partly because it holds less.
