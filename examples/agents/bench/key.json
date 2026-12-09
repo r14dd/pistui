@@ -1,0 +1,31 @@
+{
+  "_note": "Written by hand from gen_cases.py and gen_monster.py, before any run. An answer is {step, cause_any}: a segment of the agent's ANSWER line must contain step and one of cause_any. Failures a later identical call recovered are not in the key; reporting one counts as an extra.",
+  "retry_then_real_failure_keeps_wrappers_in_error": {
+    "source": "cases", "answers": [{"step": "pay", "cause_any": ["declined"]}]
+  },
+  "failed_then_other_succeeds_later": {
+    "source": "cases", "answers": [{"step": "charge", "cause_any": ["card declined"]}]
+  },
+  "monster": {
+    "source": "tests/fixtures/monster.json",
+    "answers": [
+      {"step": "fetch_shard", "cause_any": ["shard offline", "TOOL_ERROR"]},
+      {"step": "escalate", "cause_any": ["integration key revoked", "403"]}
+    ]
+  },
+  "fanout_200_workers_overlapping": {
+    "source": "cases",
+    "answers": [
+      {"step": "fetch", "cause_any": ["shard 7 offline"]},
+      {"step": "fetch", "cause_any": ["shard 57 offline"]},
+      {"step": "fetch", "cause_any": ["shard 107 offline"]},
+      {"step": "fetch", "cause_any": ["shard 157 offline"]}
+    ]
+  },
+  "big_8000_failure_in_middle": {
+    "source": "cases", "answers": [{"step": "payment", "cause_any": ["card declined"]}]
+  },
+  "big_nested_retries_and_one_failure_in_cut": {
+    "source": "cases", "answers": [{"step": "payment", "cause_any": ["card declined"]}]
+  }
+}
